@@ -8,6 +8,8 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Penjemputan {
     private Long id;
+    private User user;
+    private User petugas;
     private String alamat;
     private LocalDate tanggalJemput;
     private String waktuJemput;
@@ -19,6 +21,10 @@ public class Penjemputan {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+    public User getPetugas() { return petugas; }
+    public void setPetugas(User petugas) { this.petugas = petugas; }
     public String getAlamat() { return alamat; }
     public void setAlamat(String alamat) { this.alamat = alamat; }
     public LocalDate getTanggalJemput() { return tanggalJemput; }
@@ -39,15 +45,15 @@ public class Penjemputan {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DetailPenjemputan {
         private Long id;
-        private String sampah;
+        private Sampah sampah;
         private BigDecimal estimasiBerat;
         private BigDecimal beratAktual;
         private BigDecimal subtotal;
 
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
-        public String getSampah() { return sampah; }
-        public void setSampah(String sampah) { this.sampah = sampah; }
+        public Sampah getSampah() { return sampah; }
+        public void setSampah(Sampah sampah) { this.sampah = sampah; }
         public BigDecimal getEstimasiBerat() { return estimasiBerat; }
         public void setEstimasiBerat(BigDecimal estimasiBerat) { this.estimasiBerat = estimasiBerat; }
         public BigDecimal getBeratAktual() { return beratAktual; }

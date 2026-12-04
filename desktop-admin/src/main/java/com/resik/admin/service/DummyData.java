@@ -56,6 +56,8 @@ public class DummyData {
         List<Penjemputan.DetailPenjemputan> details = new ArrayList<>();
         Penjemputan.DetailPenjemputan d1 = new Penjemputan.DetailPenjemputan();
         d1.setId(id * 10);
+        List<Sampah> refs = getSampahList();
+        d1.setSampah(refs.get((int) ((id - 1) % refs.size())));
         d1.setEstimasiBerat(new BigDecimal("2.5"));
         d1.setBeratAktual(status.equals("SELESAI") ? new BigDecimal("2.3") : null);
         d1.setSubtotal(status.equals("SELESAI") ? new BigDecimal("5750") : null);
