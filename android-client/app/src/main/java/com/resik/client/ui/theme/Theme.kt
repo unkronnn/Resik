@@ -1,22 +1,24 @@
 package com.resik.client.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val ResikColorScheme = lightColorScheme(
+private val ResikColorScheme = darkColorScheme(
     primary = GreenPrimary,
     onPrimary = BgWhite,
-    primaryContainer = GreenMint,
-    onPrimaryContainer = GreenPrimary,
-    secondary = OrangeAccent,
-    onSecondary = BgWhite,
-    secondaryContainer = OrangeLight,
-    background = BgLight,
+    primaryContainer = GopayBlueSoft,
+    onPrimaryContainer = BgWhite,
+    secondary = GreenLight,
+    onSecondary = CanvasTop,
+    secondaryContainer = GreenMint,
+    onSecondaryContainer = GreenLight,
+    background = CanvasTop,
     onBackground = TextPrimary,
-    surface = BgWhite,
+    surface = ObsidianCard,
     onSurface = TextPrimary,
-    surfaceVariant = GreenPale,
+    surfaceVariant = ObsidianSurface2,
+    onSurfaceVariant = TextSecondary,
     outline = BorderLight,
     error = RedLogout,
     onError = BgWhite,
