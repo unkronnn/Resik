@@ -3,6 +3,7 @@ package com.resik.client.api;
 import android.content.Context;
 import android.content.SharedPreferences;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
 import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
@@ -25,6 +26,17 @@ public class ApiClient {
         interceptor.setLevel(HttpLoggingInterceptor.Level.BODY);
 
         OkHttpClient client = new OkHttpClient.Builder()
+                .addInterceptor(chain -> {
+                    Request original = chain.request();
+                    String token = getToken();
+                    if (token != null && !token.isEmpty() && original.header("Authorization") == null) {
+                        Request authed = original.newBuilder()
+                                .header("Authorization", "Bearer " + token)
+                                .build();
+                        return chain.proceed(authed);
+                    }
+                    return chain.proceed(original);
+                })
                 .addInterceptor(interceptor)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
@@ -39,24 +51,38 @@ public class ApiClient {
         api = retrofit.create(ResikApi.class);
     }
 
+    public static void ensureInit(Context context) {
+        if ((api == null || prefs == null) && context != null) {
+            init(context.getApplicationContext());
+        }
+    }
+
     public static ResikApi getApi() {
         return api;
     }
 
     public static void saveToken(String token) {
-        prefs.edit().putString("token", token).apply();
+        if (prefs != null) prefs.edit().putString("token", token).apply();
     }
 
     public static String getToken() {
-        return prefs.getString("token", null);
+        return prefs != null ? prefs.getString("token", null) : null;
     }
 
     public static void saveUserId(Long id) {
-        prefs.edit().putLong("userId", id).apply();
+        if (prefs != null && id != null) prefs.edit().putLong("userId", id).apply();
     }
 
     public static Long getUserId() {
-        return prefs.getLong("userId", -1);
+        return prefs != null ? prefs.getLong("userId", -1) : -1L;
+    }
+
+    public static void saveRole(String role) {
+        if (prefs != null && role != null) prefs.edit().putString("role", role).apply();
+    }
+
+    public static String getRole() {
+        return prefs != null ? prefs.getString("role", "MASYARAKAT") : "MASYARAKAT";
     }
 
     public static String getAuthHeader() {
@@ -68,6 +94,6 @@ public class ApiClient {
     }
 
     public static void logout() {
-        prefs.edit().clear().apply();
+        if (prefs != null) prefs.edit().clear().apply();
     }
 }

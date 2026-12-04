@@ -20,6 +20,7 @@ class ChatWebSocketClient(private val wsUrl: String) {
 
     private var webSocket: WebSocket? = null
     private var isConnected = false
+    private var manualDisconnect = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val gson = Gson()
 
@@ -45,6 +46,7 @@ class ChatWebSocketClient(private val wsUrl: String) {
         this.onConnectCb = onConnect
         this.onDisconnectCb = onDisconnect
         this.onMessageCb = onMessage
+        this.manualDisconnect = false
 
         val request = Request.Builder().url(wsUrl).build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
@@ -88,11 +90,13 @@ class ChatWebSocketClient(private val wsUrl: String) {
     private fun handleDisconnect() {
         isConnected = false
         mainHandler.post { onDisconnectCb?.invoke() }
-        // Auto-reconnect after 3 seconds
-        mainHandler.postDelayed(reconnectRunnable, 3000)
+        if (!manualDisconnect) {
+            mainHandler.postDelayed(reconnectRunnable, 3000)
+        }
     }
 
     fun disconnect() {
+        manualDisconnect = true
         mainHandler.removeCallbacks(reconnectRunnable)
         webSocket?.close(1000, "Client disconnect")
         webSocket = null
