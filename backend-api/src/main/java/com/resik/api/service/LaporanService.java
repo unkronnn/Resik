@@ -27,10 +27,26 @@ public class LaporanService {
         this.userRepo = userRepo;
     }
 
+    public void validasiPeriode(LocalDate startDate, LocalDate endDate) {
+        if ((startDate != null && endDate == null) || (startDate == null && endDate != null)) {
+            throw new IllegalArgumentException("Tanggal mulai dan tanggal akhir harus diisi bersamaan.");
+        }
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("Tanggal mulai tidak boleh lebih besar dari tanggal akhir.");
+        }
+    }
+
+    public Map<String, Object> getRingkasanPeriode(LocalDate startDate, LocalDate endDate) {
+        return getLaporanLingkungan(startDate, endDate);
+    }
+
     public Map<String, Object> getLaporanLingkungan(LocalDate startDate, LocalDate endDate) {
+        validasiPeriode(startDate, endDate);
+
         Object[] totalsRow;
         BigDecimal totalKg;
         long totalPenjemputan;
+        List<Object[]> katRows;
 
         if (startDate != null && endDate != null) {
             LocalDateTime start = startDate.atStartOfDay();
@@ -38,10 +54,12 @@ public class LaporanService {
             totalsRow = transaksiRepo.aggregateBerhasilTotalsBetween(start, end);
             totalKg = transaksiRepo.sumBeratAktualBerhasilBetween(start, end);
             totalPenjemputan = penjemputanRepo.countByTanggalJemputBetween(startDate, endDate);
+            katRows = transaksiRepo.aggregateByKategoriBetween(start, end);
         } else {
             totalsRow = transaksiRepo.aggregateBerhasilTotals();
             totalKg = transaksiRepo.sumBeratAktualBerhasil();
             totalPenjemputan = penjemputanRepo.count();
+            katRows = transaksiRepo.aggregateByKategori();
         }
 
         Object[] unwrapped = unwrapAggregateRow(totalsRow);
@@ -55,7 +73,6 @@ public class LaporanService {
                 : BigDecimal.ZERO;
 
         List<Map<String, Object>> perKategori = new ArrayList<>();
-        List<Object[]> katRows = transaksiRepo.aggregateByKategori();
         if (katRows != null) {
             for (Object[] row : katRows) {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -82,7 +99,12 @@ public class LaporanService {
         return res;
     }
 
+    public List<Transaksi> getByPeriode(LocalDate startDate, LocalDate endDate) {
+        return getTransaksi(startDate, endDate);
+    }
+
     public List<Transaksi> getTransaksi(LocalDate startDate, LocalDate endDate) {
+        validasiPeriode(startDate, endDate);
         if (startDate != null && endDate != null) {
             return transaksiRepo.findByTanggalBetween(startDate.atStartOfDay(), endDate.atTime(LocalTime.MAX));
         }

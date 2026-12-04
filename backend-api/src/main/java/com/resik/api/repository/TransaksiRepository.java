@@ -88,4 +88,19 @@ public interface TransaksiRepository extends JpaRepository<Transaksi, Long> {
         ORDER BY s.kategori ASC
         """)
     List<Object[]> aggregateByKategori();
+
+    @Query("""
+        SELECT s.kategori, COALESCE(SUM(d.beratAktual), 0), COALESCE(SUM(d.subtotal), 0)
+        FROM DetailPenjemputan d
+        INNER JOIN d.sampah s
+        INNER JOIN d.penjemputan p
+        INNER JOIN p.transaksi t
+        WHERE t.status = com.resik.api.entity.Transaksi$TransaksiStatus.BERHASIL
+          AND t.tanggal BETWEEN :start AND :end
+        GROUP BY s.kategori
+        ORDER BY s.kategori ASC
+        """)
+    List<Object[]> aggregateByKategoriBetween(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
 }

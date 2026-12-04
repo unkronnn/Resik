@@ -24,10 +24,17 @@ public class LaporanController {
         return laporanService.getLaporanLingkungan(startDate, endDate);
     }
 
+    @GetMapping("/ringkasan")
+    public Map<String, Object> getRingkasanPeriode(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return laporanService.getRingkasanPeriode(startDate, endDate);
+    }
+
     @GetMapping("/transaksi")
     public List<Transaksi> getAllTransaksi(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return laporanService.getTransaksi(startDate, endDate);
+        return laporanService.getByPeriode(startDate, endDate);
     }
 }
