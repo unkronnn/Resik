@@ -23,6 +23,16 @@ import java.util.Optional;
 /** Reusable glass-styled dialogs for CRUD operations. */
 public class CrudDialog {
 
+    public static void applyStyle(Dialog<?> dialog) {
+        var css = CrudDialog.class.getResource("/style.css");
+        if (css != null) {
+            String url = css.toExternalForm();
+            if (!dialog.getDialogPane().getStylesheets().contains(url)) {
+                dialog.getDialogPane().getStylesheets().add(url);
+            }
+        }
+    }
+
     public static Optional<Map<String, String>> showForm(String title, String submitText,
                                                           List<FormField> fields,
                                                           Map<String, String> initialValues) {
@@ -30,14 +40,17 @@ public class CrudDialog {
         dialog.setTitle(title);
         dialog.setHeaderText(null);
         dialog.getDialogPane().getStyleClass().add("glass-dialog");
+        applyStyle(dialog);
 
         VBox form = new VBox(12);
         form.setPadding(new Insets(24));
+        form.setPrefWidth(420);
         form.setStyle("-fx-background-color: transparent;");
 
         Label header = new Label(title);
         header.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT + ";");
         header.setPadding(new Insets(0, 0, 8, 0));
+        form.getChildren().add(header);
 
         Map<String, TextField> fieldMap = new HashMap<>();
 
@@ -87,6 +100,7 @@ public class CrudDialog {
         alert.setHeaderText(null);
         alert.setContentText("Yakin ingin menghapus \"" + itemName + "\"?\nTindakan ini tidak dapat dibatalkan.");
         alert.getDialogPane().getStyleClass().add("glass-dialog");
+        applyStyle(alert);
 
         Button ok = (Button) alert.getDialogPane().lookupButton(ButtonType.OK);
         Button cancel = (Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL);
@@ -102,6 +116,7 @@ public class CrudDialog {
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.getDialogPane().getStyleClass().add("glass-dialog");
+        applyStyle(alert);
 
         Button ok = (Button) alert.getDialogPane().lookupButton(ButtonType.OK);
         if (ok != null) ok.getStyleClass().addAll("btn", "btn-primary");

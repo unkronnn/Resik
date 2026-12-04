@@ -86,11 +86,36 @@ public class DashboardView {
     private String eduFilter = "Semua";
     private String dompetMode = "Masyarakat";
     private String laporanBank = "Semua Bank Sampah";
-    private int unreadChat = 16;
+    private int unreadChat = 0;
+    private int totalUserCount = 0;
     private Label chatUnreadLabel;
     private StackPane chatBubbleWrap;
     private String chartRange = "Mingguan";
     private final ObservableList<EdukasiArticle> articles = FXCollections.observableArrayList();
+    private Stage chatPopupStage;
+    private volatile boolean isUpdatingClientList = false;
+    private Label accountNameLabel;
+    private final ObservableList<String[]> verifBankRows = FXCollections.observableArrayList(
+            new String[]{"1", "Bank Sampah Resik Pusat", "3201234567890001", "Ada", "BCA 8820 1234 5678", "MENUNGGU"},
+            new String[]{"2", "Bank Sampah Resik Selatan", "3201234567890002", "Ada", "Mandiri 1300 9876 5432", "MENUNGGU"},
+            new String[]{"3", "Bank Sampah Resik Timur", "3201234567890003", "Belum", "BRI 0021 4567 8901", "DITOLAK"}
+    );
+    private final ObservableList<String[]> bankManageRows = FXCollections.observableArrayList(
+            new String[]{"Bank Sampah Resik Pusat", "4.8", "20", "5%", "AKTIF"},
+            new String[]{"Bank Sampah Resik Selatan", "4.5", "15", "5%", "AKTIF"},
+            new String[]{"Bank Sampah Resik Timur", "3.9", "10", "7%", "NONAKTIF"}
+    );
+    private final ObservableList<String[]> auditLogRows = FXCollections.observableArrayList(
+            new String[]{"20 Okt 2026 09:12", "Administrator", "APPROVE", "Approve Bank Sampah Resik Pusat"},
+            new String[]{"20 Okt 2026 08:47", "Administrator", "UPDATE", "Ubah harga ORGANIK menjadi Rp 1.000"},
+            new String[]{"19 Okt 2026 16:03", "Administrator", "LOGIN", "Login berhasil dari 192.168.1.10"},
+            new String[]{"19 Okt 2026 15:21", "Administrator", "REJECT", "Tolak Bank Sampah Resik Timur"}
+    );
+
+    private void recordAudit(String aksi, String detail) {
+        String admin = AppConfig.userName != null ? AppConfig.userName : "Administrator";
+        auditLogRows.add(0, new String[]{LocalDate.now().toString(), admin, aksi, detail});
+    }
 
     public DashboardView() {
         view = new StackPane();
@@ -122,29 +147,71 @@ public class DashboardView {
         StackPane.setMargin(chatBubble, new Insets(0, 24, 24, 0));
         view.getChildren().add(chatBubble);
 
-        loadPenjemputanFromVPS();
+        sidebar.setStatus(AppConfig.DEMO_MODE ? "Mode Demo" : "Online · VPS", true);
         showDashboard();
+        loadInitialDataAsync();
+        startGlobalChatSync();
     }
 
-    private void loadPenjemputanFromVPS() {
-        try {
-            List<Penjemputan> list = ApiService.getPenjemputan();
-            penjemputanData.setAll(list);
-        } catch (Exception e) {
-            penjemputanData.setAll(DummyData.getPenjemputanList());
-        }
+    private void loadInitialDataAsync() {
+        Thread t = new Thread(() -> {
+            List<Penjemputan> list;
+            boolean online = true;
+            if (AppConfig.DEMO_MODE) {
+                list = DummyData.getPenjemputanList();
+            } else {
+                list = ApiService.getPenjemputan();
+                if (list.isEmpty()) {
+                    // Check if user list is reachable before falling back
+                    List<Map<String, Object>> users = ApiService.getUsers();
+                    if (users.isEmpty()) {
+                        online = false;
+                        list = DummyData.getPenjemputanList();
+                    } else {
+                        totalUserCount = users.size();
+                    }
+                }
+                if (totalUserCount == 0) {
+                    List<Map<String, Object>> users = ApiService.getUsers();
+                    totalUserCount = users.isEmpty() ? DummyData.getStats().getOrDefault("TOTAL_USER", 0) : users.size();
+                }
+            }
+            final List<Penjemputan> finalList = list;
+            final boolean isOnline = online;
+            javafx.application.Platform.runLater(() -> {
+                penjemputanData.setAll(finalList);
+                if (AppConfig.DEMO_MODE) {
+                    sidebar.setStatus("Mode Demo", true);
+                } else {
+                    sidebar.setStatus(isOnline ? "Online · VPS" : "Offline · Fallback", isOnline);
+                }
+                if ("dashboard".equals(sidebar.activeId())) {
+                    showDashboard();
+                }
+            });
+        }, "desktop-init-load");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void startGlobalChatSync() {
+        if (AppConfig.DEMO_MODE) return;
+        Label dummyDot = new Label();
+        Label dummyStatus = new Label();
+        connectChatWebSocket(dummyDot, dummyStatus);
     }
 
     /* ---------------- shell ---------------- */
 
     private Sidebar createSidebar() {
         String role = AppConfig.userRole == null ? "ADMIN" : AppConfig.userRole.toUpperCase();
+        boolean isBankRole = "BANK_SAMPAH".equals(role) || "PETUGAS".equals(role);
         Sidebar sb = new Sidebar();
         sb.addSection("Ringkasan");
         sb.addItem("dashboard", "Dashboard", Icon.DASHBOARD, this::showDashboard);
 
         sb.addSection("Operasional");
-        if ("BANK_SAMPAH".equals(role)) {
+        if (isBankRole) {
             sb.addItem("penjemputan", "Penjemputan", Icon.PICKUP, this::showPenjemputan);
             sb.addItem("jadwal", "Jadwal Penjemputan", Icon.RIWAYAT, this::showJadwal);
             sb.addItem("timbangan", "Input Timbangan", Icon.TIMBANG, this::showTimbangan);
@@ -162,12 +229,12 @@ public class DashboardView {
         sb.addItem("lokasi", "Lokasi Bank Sampah", Icon.LOKASI, this::showLokasi);
 
         sb.addSection("Komunikasi");
-        sb.addItem("chat", "Chat Client", Icon.CHAT, this::showChatPopup);
+        sb.addItem("chat", "Chat Client", Icon.CHAT, this::showChat);
 
         sb.addSection("Keuangan");
         sb.addItem("dompet", "Dompet Digital", Icon.WALLET, this::showDompet);
         sb.addItem("leaderboard", "Leaderboard", Icon.LEADERBOARD, this::showLeaderboard);
-        if ("ADMIN".equals(role)) {
+        if (!isBankRole) {
             sb.addItem("laporan", "Laporan Harian", Icon.LAPORAN, this::showLaporanHarian);
         } else {
             sb.addItem("laporanbank", "Laporan Bank", Icon.LAPORAN, this::showLaporanBank);
@@ -175,7 +242,7 @@ public class DashboardView {
         sb.addItem("riwayat", "Riwayat Setoran", Icon.RIWAYAT, this::showRiwayatSetoran);
 
         sb.addSection("Sistem");
-        if ("ADMIN".equals(role)) {
+        if (!isBankRole) {
             sb.addItem("users", "Manajemen User", Icon.USERS, this::showUsers);
             sb.addItem("audit", "Audit Log", Icon.RIWAYAT, this::showAuditLog);
         }
@@ -196,8 +263,8 @@ public class DashboardView {
 
     private javafx.scene.Node chatBubbleButton() {
         Button btn = Ui.button("Pesan", "btn-primary", e -> showChatPopup());
-        btn.setStyle("-fx-background-color: #1A5D3A; -fx-text-fill: white; -fx-background-radius: 20; -fx-padding: 10 16; -fx-font-weight: 800;");
-        Circle dot = new Circle(9, Color.web("#DC2626"));
+        btn.setStyle("-fx-background-color: #006FEE; -fx-text-fill: white; -fx-background-radius: 999; -fx-padding: 10 18; -fx-font-weight: 700;");
+        Circle dot = new Circle(9, Color.web("#F31260"));
         chatUnreadLabel = new Label(String.valueOf(unreadChat));
         chatUnreadLabel.setStyle("-fx-text-fill: white; -fx-font-size: 10px; -fx-font-weight: 800;");
         StackPane badge = new StackPane(dot, chatUnreadLabel);
@@ -221,32 +288,32 @@ public class DashboardView {
 
     private javafx.scene.Node accountFab() {
         String role = AppConfig.userRole == null ? "ADMIN" : AppConfig.userRole.toUpperCase();
-        String displayRole = role.equals("BANK_SAMPAH") ? "Bank Sampah" : role.equals("MASYARAKAT") ? "Masyarakat" : "Admin";
-        String name = AppConfig.userName == null ? "Administrator" : AppConfig.userName;
+        String displayRole = ("BANK_SAMPAH".equals(role) || "PETUGAS".equals(role)) ? "Bank Sampah" : role.equals("MASYARAKAT") ? "Masyarakat" : "Admin";
+        String name = (AppConfig.userName == null || AppConfig.userName.isBlank()) ? "Administrator" : AppConfig.userName;
 
         HBox card = new HBox(10);
         card.setAlignment(Pos.CENTER_LEFT);
         card.setPadding(new Insets(10, 12, 10, 12));
-        card.setStyle("-fx-background-color: #F9FBF9; -fx-background-radius: 14;"
-                + " -fx-border-color: #E5E7EB; -fx-border-width: 1; -fx-border-radius: 14;"
+        card.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 16;"
+                + " -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1; -fx-border-radius: 16;"
                 + " -fx-cursor: hand;");
 
         StackPane avatar = new StackPane();
         avatar.setMinSize(36, 36);
         avatar.setPrefSize(36, 36);
         avatar.setMaxSize(36, 36);
-        avatar.setStyle("-fx-background-color: #1A5D3A; -fx-background-radius: 18;");
+        avatar.setStyle("-fx-background-color: #006FEE; -fx-background-radius: 18;");
         Label initial = new Label(name.substring(0, 1).toUpperCase());
         initial.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: white;");
         avatar.getChildren().add(initial);
 
         VBox info = new VBox(1);
         HBox.setHgrow(info, Priority.ALWAYS);
-        Label nameLbl = new Label(name);
-        nameLbl.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
+        accountNameLabel = new Label(name);
+        accountNameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
         Label roleLbl = new Label(displayRole);
         roleLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        info.getChildren().addAll(nameLbl, roleLbl);
+        info.getChildren().addAll(accountNameLabel, roleLbl);
 
         Label chevron = new Label("›");
         chevron.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
@@ -255,9 +322,9 @@ public class DashboardView {
 
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
         javafx.scene.control.MenuItem profile = new javafx.scene.control.MenuItem("Profil Saya");
-        profile.setOnAction(e -> showProfil());
+        profile.setOnAction(e -> { sidebar.select("profil"); showProfil(); });
         javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Pengaturan Akun");
-        settings.setOnAction(e -> showProfil());
+        settings.setOnAction(e -> { sidebar.select("profil"); showProfil(); });
         javafx.scene.control.MenuItem logout = new javafx.scene.control.MenuItem("Keluar");
         logout.setOnAction(e -> logout());
         menu.getItems().addAll(profile, settings, new javafx.scene.control.SeparatorMenuItem(), logout);
@@ -267,13 +334,37 @@ public class DashboardView {
     }
 
     private void logout() {
+        if (chatTimeline != null) {
+            chatTimeline.stop();
+            chatTimeline = null;
+        }
+        if (chatWsClient != null) {
+            chatWsClient.disconnect();
+            chatWsClient = null;
+        }
+        if (chatPopupStage != null) {
+            chatPopupStage.close();
+            chatPopupStage = null;
+        }
+        popupClientList = null;
+        popupChatList = null;
+        popupMsgField = null;
+        currentChatUserId = null;
+
         AppConfig.authToken = null;
         AppConfig.userId = null;
+        AppConfig.userRole = null;
+        AppConfig.userName = null;
+        AppConfig.userEmail = null;
+
         Stage stage = (Stage) view.getScene().getWindow();
         LoginView loginView = new LoginView();
         Scene scene = new Scene(loginView.getView(), 520, 720);
-        scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
+        var css = getClass().getResource("/style.css");
+        if (css != null) scene.getStylesheets().add(css.toExternalForm());
         stage.setScene(scene);
+        stage.setMaximized(false);
+        stage.setTitle("Resik — Bank Sampah Digital");
         stage.setResizable(true);
         stage.centerOnScreen();
     }
@@ -301,14 +392,22 @@ public class DashboardView {
         PageHeader header = new PageHeader("Dashboard", "Ringkasan operasional bank sampah", todayLabel());
         contentArea.getChildren().add(header);
 
-        Map<String, Integer> s = DummyData.getStats();
-        StatCard menunggu = new StatCard("Menunggu", String.valueOf(s.getOrDefault("MENUNGGU", 0)), Icon.PICKUP, Theme.TINT_AMBER);
+        int countMenunggu = 0, countDijadwalkan = 0, countSelesai = 0;
+        for (Penjemputan p : penjemputanData) {
+            String st = p.getStatus() == null ? "" : p.getStatus().toUpperCase();
+            if ("MENUNGGU".equals(st)) countMenunggu++;
+            else if ("DIJADWALKAN".equals(st)) countDijadwalkan++;
+            else if ("SELESAI".equals(st)) countSelesai++;
+        }
+        int userDisplayCount = totalUserCount > 0 ? totalUserCount : DummyData.getStats().getOrDefault("TOTAL_USER", 0);
+
+        StatCard menunggu = new StatCard("Menunggu", String.valueOf(countMenunggu), Icon.PICKUP, Theme.TINT_AMBER);
         menunggu.setHint("butuh penjadwalan");
-        StatCard dijadwalkan = new StatCard("Dijadwalkan", String.valueOf(s.getOrDefault("DIJADWALKAN", 0)), Icon.TIMBANG, Theme.TINT_BLUE);
+        StatCard dijadwalkan = new StatCard("Dijadwalkan", String.valueOf(countDijadwalkan), Icon.TIMBANG, Theme.TINT_BLUE);
         dijadwalkan.setHint("siap dijemput");
-        StatCard selesai = new StatCard("Selesai", String.valueOf(s.getOrDefault("SELESAI", 0)), Icon.SAMPAH, Theme.TINT_GREEN);
+        StatCard selesai = new StatCard("Selesai", String.valueOf(countSelesai), Icon.SAMPAH, Theme.TINT_GREEN);
         selesai.setHint("setoran berhasil");
-        StatCard totalUser = new StatCard("Total User", String.valueOf(s.getOrDefault("TOTAL_USER", 0)), Icon.USERS, Theme.TINT_VIOLET);
+        StatCard totalUser = new StatCard("Total User", String.valueOf(userDisplayCount), Icon.USERS, Theme.TINT_VIOLET);
         totalUser.setHint("masyarakat aktif");
 
         HBox statsRow = new HBox(14);
@@ -356,6 +455,8 @@ public class DashboardView {
             tl.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
             Label statusBadge = Ui.statusBadge(p.getStatus());
             row.getChildren().addAll(idL, ab, tl, statusBadge);
+            row.setStyle(row.getStyle() + " -fx-cursor: hand;");
+            row.setOnMouseClicked(e -> showPenjemputanDetail(p));
             list.getChildren().add(row);
         }
         recentBox.getChildren().add(list);
@@ -390,26 +491,99 @@ public class DashboardView {
                             new CrudDialog.FormField("catatan", "Catatan", "Jenis sampah dan estimasi")
                     ), null
             ).ifPresent(vals -> {
-                Penjemputan p = new Penjemputan();
-                p.setId((long) (penjemputanData.size() + 1));
-                p.setAlamat(vals.get("alamat"));
-                try { p.setTanggalJemput(LocalDate.parse(vals.get("tanggal"))); } catch (Exception ex) { p.setTanggalJemput(LocalDate.now()); }
-                p.setWaktuJemput(vals.get("waktu"));
-                String catatan = vals.get("kategori") + " - " + vals.get("estimasiBerat") + "kg | " + vals.get("catatan");
-                p.setCatatan(catatan);
-                p.setStatus("MENUNGGU");
-                p.setQrCode("RESIK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-                penjemputanData.add(p);
-                showPenjemputan();
-                CrudDialog.showInfo("Berhasil", "Penjemputan baru ditambahkan.\nKategori: " + vals.get("kategori") + "\nEstimasi: " + vals.get("estimasiBerat") + "kg");
+                String kat = vals.getOrDefault("kategori", "ORGANIK").trim().toUpperCase();
+                String alamatVal = vals.getOrDefault("alamat", "").trim();
+                if (alamatVal.isEmpty()) {
+                    CrudDialog.showInfo("Validasi", "Alamat penjemputan wajib diisi.");
+                    return;
+                }
+                LocalDate tgl;
+                try { tgl = LocalDate.parse(vals.get("tanggal").trim()); } catch (Exception ex) { tgl = LocalDate.now(); }
+                BigDecimal estimasi;
+                try { estimasi = new BigDecimal(vals.get("estimasiBerat").trim()); } catch (Exception ex) { estimasi = new BigDecimal("1"); }
+                String waktuVal = vals.getOrDefault("waktu", "09:00-11:00");
+                String catatanVal = kat + " - " + estimasi + "kg | " + vals.getOrDefault("catatan", "");
+
+                if (AppConfig.DEMO_MODE) {
+                    Penjemputan p = new Penjemputan();
+                    p.setId((long) (penjemputanData.size() + 1));
+                    p.setAlamat(alamatVal);
+                    p.setTanggalJemput(tgl);
+                    p.setWaktuJemput(waktuVal);
+                    p.setCatatan(catatanVal);
+                    p.setStatus("MENUNGGU");
+                    p.setQrCode("RESIK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+                    penjemputanData.add(p);
+                    showPenjemputan();
+                    CrudDialog.showInfo("Berhasil", "Penjemputan baru ditambahkan (Demo).");
+                    return;
+                }
+
+                final LocalDate finalTgl = tgl;
+                final BigDecimal finalEst = estimasi;
+                new Thread(() -> {
+                    try {
+                        List<Sampah> allSampah = ApiService.getSampah();
+                        Long sampahId = allSampah.stream()
+                                .filter(s -> kat.equalsIgnoreCase(s.getKategori()))
+                                .map(Sampah::getId)
+                                .findFirst()
+                                .orElse(allSampah.isEmpty() ? 1L : allSampah.get(0).getId());
+                        Map<String, Object> body = new HashMap<>();
+                        body.put("tanggalJemput", finalTgl.toString());
+                        body.put("waktuJemput", waktuVal);
+                        body.put("alamat", alamatVal);
+                        body.put("catatan", catatanVal);
+                        body.put("details", List.of(Map.of("sampahId", sampahId, "estimasiBerat", finalEst)));
+                        ApiService.createPenjemputan(body);
+                        List<Penjemputan> refreshed = ApiService.getPenjemputan();
+                        javafx.application.Platform.runLater(() -> {
+                            if (!refreshed.isEmpty()) penjemputanData.setAll(refreshed);
+                            showPenjemputan();
+                            CrudDialog.showInfo("Berhasil", "Penjemputan baru disimpan ke server VPS.");
+                        });
+                    } catch (Exception ex) {
+                        javafx.application.Platform.runLater(() ->
+                                CrudDialog.showInfo("Error", "Gagal menyimpan ke VPS: " + ex.getMessage()));
+                    }
+                }, "create-penjemputan").start();
             });
         }));
         actionBar.getChildren().add(Ui.button("Tugaskan Petugas", "btn-secondary", e -> {
             Penjemputan sel = table.getSelectionModel().getSelectedItem();
             if (sel != null && ("MENUNGGU".equals(sel.getStatus()) || "DIJADWALKAN".equals(sel.getStatus()))) {
-                sel.setStatus("DIJADWALKAN");
-                table.refresh();
-                CrudDialog.showInfo("Berhasil", "Petugas ditugaskan untuk #" + sel.getId());
+                if (AppConfig.DEMO_MODE) {
+                    sel.setStatus("DIJADWALKAN");
+                    table.refresh();
+                    CrudDialog.showInfo("Berhasil", "Petugas ditugaskan untuk #" + sel.getId());
+                    return;
+                }
+                new Thread(() -> {
+                    try {
+                        List<Map<String, Object>> users = ApiService.getUsers();
+                        Long petugasId = AppConfig.userId != null ? AppConfig.userId : 1L;
+                        for (Map<String, Object> u : users) {
+                            String r = String.valueOf(u.getOrDefault("role", "")).toUpperCase();
+                            if ("PETUGAS".equals(r) || "BANK_SAMPAH".equals(r)) {
+                                Object idObj = u.get("id");
+                                if (idObj instanceof Number) {
+                                    petugasId = ((Number) idObj).longValue();
+                                    break;
+                                }
+                            }
+                        }
+                        Penjemputan updated = ApiService.assignPetugas(sel.getId(), petugasId);
+                        javafx.application.Platform.runLater(() -> {
+                            sel.setStatus(updated.getStatus() != null ? updated.getStatus() : "DIJADWALKAN");
+                            sel.setPetugas(updated.getPetugas());
+                            table.refresh();
+                            CrudDialog.showInfo("Berhasil", "Petugas ditugaskan untuk #" + sel.getId() + " di VPS.");
+                        });
+                    } catch (Exception ex) {
+                        javafx.application.Platform.runLater(() ->
+                                CrudDialog.showInfo("Error", "Gagal menugaskan petugas: " + ex.getMessage()));
+                    }
+                }, "assign-petugas").start();
             } else {
                 CrudDialog.showInfo("Info", "Pilih penjemputan berstatus MENUNGGU/DIJADWALKAN");
             }
@@ -417,11 +591,29 @@ public class DashboardView {
         actionBar.getChildren().add(Ui.button("Proses Penjemputan", "btn-secondary", e -> {
             Penjemputan sel = table.getSelectionModel().getSelectedItem();
             if (sel != null && "DIJADWALKAN".equals(sel.getStatus())) {
-                sel.setStatus("DIPROSES");
-                table.refresh();
-                CrudDialog.showInfo("Berhasil", "Penjemputan #" + sel.getId() + " sekarang DIPROSES");
+                if (AppConfig.DEMO_MODE) {
+                    sel.setStatus("DIPROSES");
+                    recordAudit("UPDATE", "Proses penjemputan #" + sel.getId());
+                    table.refresh();
+                    CrudDialog.showInfo("Berhasil", "Penjemputan #" + sel.getId() + " sedang diproses.");
+                    return;
+                }
+                new Thread(() -> {
+                    try {
+                        Penjemputan updated = ApiService.updatePenjemputanStatus(sel.getId(), "DIPROSES");
+                        javafx.application.Platform.runLater(() -> {
+                            sel.setStatus(updated != null && updated.getStatus() != null ? updated.getStatus() : "DIPROSES");
+                            recordAudit("UPDATE", "Proses penjemputan #" + sel.getId());
+                            table.refresh();
+                            CrudDialog.showInfo("Berhasil", "Status penjemputan #" + sel.getId() + " diperbarui menjadi DIPROSES.");
+                        });
+                    } catch (Exception ex) {
+                        javafx.application.Platform.runLater(() ->
+                                CrudDialog.showInfo("Error", "Gagal memproses penjemputan: " + ex.getMessage()));
+                    }
+                }, "proses-penjemputan").start();
             } else {
-                CrudDialog.showInfo("Info", "Pilih penjemputan berstatus DIJADWALKAN untuk diproses");
+                CrudDialog.showInfo("Info", "Pilih penjemputan berstatus DIJADWALKAN");
             }
         }));
         actionBar.getChildren().add(Ui.button("Detail", "btn-secondary", e -> {
@@ -431,6 +623,52 @@ public class DashboardView {
                 return;
             }
             showPenjemputanDetail(sel);
+        }));
+        actionBar.getChildren().add(Ui.button("Void / Batalkan", "btn-danger-ghost", e -> {
+            Penjemputan sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                CrudDialog.showInfo("Info", "Pilih penjemputan yang akan di-void terlebih dahulu");
+                return;
+            }
+            if ("DIBATALKAN".equals(sel.getStatus())) {
+                CrudDialog.showInfo("Info", "Penjemputan #" + sel.getId() + " sudah berstatus DIBATALKAN.");
+                return;
+            }
+            if (!CrudDialog.showDeleteConfirm("Void / batalkan penjemputan #" + sel.getId() + " (saldo & poin dikembalikan)?")) return;
+            if (AppConfig.DEMO_MODE) {
+                sel.setStatus("DIBATALKAN");
+                recordAudit("VOID", "Void penjemputan #" + sel.getId());
+                table.refresh();
+                CrudDialog.showInfo("Berhasil", "Penjemputan #" + sel.getId() + " dibatalkan (void atomik).");
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    Penjemputan updated = ApiService.voidPenjemputan(sel.getId());
+                    javafx.application.Platform.runLater(() -> {
+                        sel.setStatus(updated != null && updated.getStatus() != null ? updated.getStatus() : "DIBATALKAN");
+                        recordAudit("VOID", "Void transaksi penjemputan #" + sel.getId());
+                        table.refresh();
+                        CrudDialog.showInfo("Berhasil", "Void atomik #" + sel.getId() + " berhasil di server.");
+                    });
+                } catch (Exception ex) {
+                    javafx.application.Platform.runLater(() ->
+                            CrudDialog.showInfo("Error", "Gagal void transaksi: " + ex.getMessage()));
+                }
+            }, "void-penjemputan").start();
+        }));
+        actionBar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> {
+            if (AppConfig.DEMO_MODE) {
+                showPenjemputan();
+                return;
+            }
+            new Thread(() -> {
+                List<Penjemputan> list = ApiService.getPenjemputan();
+                javafx.application.Platform.runLater(() -> {
+                    if (!list.isEmpty()) penjemputanData.setAll(list);
+                    showPenjemputan();
+                });
+            }, "refresh-penjemputan").start();
         }));
         contentArea.getChildren().add(actionBar);
 
@@ -478,9 +716,13 @@ public class DashboardView {
         c4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getWaktuJemput()));
         TableColumn<Penjemputan, String> c5 = new TableColumn<>("Status");
         c5.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getStatus()));
+        TableColumn<Penjemputan, String> cPetugas = new TableColumn<>("Petugas");
+        cPetugas.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getPetugas() != null && d.getValue().getPetugas().getNama() != null
+                        ? d.getValue().getPetugas().getNama() : "-"));
         TableColumn<Penjemputan, String> c6 = new TableColumn<>("Catatan");
         c6.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getCatatan()));
-        table.getColumns().addAll(c1, c2, c3, c4, c5, c6);
+        table.getColumns().addAll(c1, c2, c3, c4, c5, cPetugas, c6);
 
         contentArea.getChildren().add(table);
     }
@@ -491,6 +733,7 @@ public class DashboardView {
         dialog.setTitle("Detail Penjemputan");
         dialog.setHeaderText(null);
         dialog.getDialogPane().getStyleClass().add("glass-dialog");
+        CrudDialog.applyStyle(dialog);
 
         VBox root = new VBox(12);
         root.setPadding(new Insets(20));
@@ -508,7 +751,7 @@ public class DashboardView {
 
         VBox mapCard = new VBox(8);
         mapCard.setPadding(new Insets(12));
-        mapCard.setStyle("-fx-background-color: #F5F7F5; -fx-background-radius: 14; -fx-border-color: " + Theme.BORDER + "; -fx-border-radius: 14;");
+        mapCard.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 16; -fx-border-color: " + Theme.BORDER + "; -fx-border-radius: 16;");
         Label mapTitle = new Label("Lokasi penjemputan");
         mapTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
         Label mapHint = new Label("Lihat titik alamat di Google Maps");
@@ -532,10 +775,11 @@ public class DashboardView {
             empty.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
             orderBox.getChildren().add(empty);
         } else {
-            List<Sampah> refs = DummyData.getSampahList();
             for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
-                Sampah s = refs.get((int) ((d.getId() - 1) % refs.size()));
-                Label row = new Label("• " + s.getNama() + " — estimasi " + d.getEstimasiBerat() + " kg"
+                String sampahName = (d.getSampah() != null && d.getSampah().getNama() != null)
+                        ? d.getSampah().getNama()
+                        : "Item #" + d.getId();
+                Label row = new Label("• " + sampahName + " — estimasi " + d.getEstimasiBerat() + " kg"
                         + (d.getBeratAktual() != null ? ", aktual " + d.getBeratAktual() + " kg" : ""));
                 row.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
                 orderBox.getChildren().add(row);
@@ -595,7 +839,10 @@ public class DashboardView {
                 catatan.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
                 main.getChildren().addAll(alamat, catatan);
 
-                Label petugas = new Label("DIJADWALKAN".equals(p.getStatus()) ? "Petugas: Andi" : "Petugas: belum ada");
+                String petugasNama = (p.getPetugas() != null && p.getPetugas().getNama() != null)
+                        ? "Petugas: " + p.getPetugas().getNama()
+                        : ("DIJADWALKAN".equals(p.getStatus()) ? "Petugas: Ditugaskan" : "Petugas: belum ada");
+                Label petugas = new Label(petugasNama);
                 petugas.setPrefWidth(140);
                 petugas.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
@@ -628,62 +875,119 @@ public class DashboardView {
         return total;
     }
 
-    /** Builds a crypto-style multi-line chart for setoran per category. */
+    /** Builds a multi-line chart for setoran per category derived from penjemputanData. */
     private LineChart<String, Number> createCategoryLineChart() {
         CategoryAxis xAxis = new CategoryAxis();
         NumberAxis yAxis = new NumberAxis();
         yAxis.setLabel("Setoran");
         LineChart<String, Number> chart = new LineChart<>(xAxis, yAxis);
         chart.setLegendVisible(true);
-        chart.setAnimated(true);
+        chart.setAnimated(false);
         chart.setCreateSymbols(true);
         chart.getStyleClass().add("glass-chart");
 
-        String[] days;
-        int[][] data;
-        if ("Harian".equals(chartRange)) {
-            days = new String[]{"Pagi", "Siang", "Sore", "Malam"};
-            data = new int[][]{
-                    {1, 2, 3, 2},
-                    {2, 3, 4, 2},
-                    {0, 1, 0, 1},
-                    {0, 1, 1, 1}
-            };
-        } else if ("Bulanan".equals(chartRange)) {
-            days = new String[]{"Minggu 1", "Minggu 2", "Minggu 3", "Minggu 4"};
-            data = new int[][]{
-                    {4, 6, 8, 10},
-                    {6, 9, 11, 13},
-                    {1, 2, 1, 2},
-                    {2, 3, 3, 4}
-            };
-        } else {
-            days = new String[]{"07", "08", "09", "10", "11", "12", "13"};
-            data = new int[][]{
-                    {3, 4, 2, 5, 6, 5, 8},
-                    {5, 6, 7, 6, 9, 8, 11},
-                    {0, 1, 2, 0, 1, 1, 2},
-                    {1, 2, 1, 3, 2, 4, 3}
-            };
-        }
         String[] categories = {"ORGANIK", "ANORGANIK", "B3", "RESIDU"};
-        for (int i = 0; i < categories.length; i++) {
+        Map<String, Map<String, Integer>> buckets = new LinkedHashMap<>();
+
+        if ("Harian".equals(chartRange)) {
+            for (String slot : new String[]{"Pagi", "Siang", "Sore", "Malam"}) {
+                Map<String, Integer> counts = new LinkedHashMap<>();
+                for (String c : categories) counts.put(c, 0);
+                buckets.put(slot, counts);
+            }
+            for (Penjemputan p : penjemputanData) {
+                String w = p.getWaktuJemput() != null ? p.getWaktuJemput() : "";
+                String slot = "Pagi";
+                if (w.startsWith("12") || w.startsWith("13") || w.startsWith("14")) slot = "Siang";
+                else if (w.startsWith("15") || w.startsWith("16") || w.startsWith("17")) slot = "Sore";
+                else if (w.startsWith("18") || w.startsWith("19") || w.startsWith("20")) slot = "Malam";
+                incrementCategoryBucket(buckets.get(slot), p);
+            }
+        } else {
+            TreeMap<LocalDate, Map<String, Integer>> byDate = new TreeMap<>();
+            for (Penjemputan p : penjemputanData) {
+                if (p.getTanggalJemput() == null) continue;
+                byDate.computeIfAbsent(p.getTanggalJemput(), k -> {
+                    Map<String, Integer> counts = new LinkedHashMap<>();
+                    for (String c : categories) counts.put(c, 0);
+                    return counts;
+                });
+                incrementCategoryBucket(byDate.get(p.getTanggalJemput()), p);
+            }
+            if (byDate.isEmpty()) {
+                for (int i = 6; i >= 0; i--) {
+                    LocalDate d = LocalDate.now().minusDays(i);
+                    Map<String, Integer> counts = new LinkedHashMap<>();
+                    for (String c : categories) counts.put(c, 0);
+                    buckets.put(String.format("%02d/%02d", d.getDayOfMonth(), d.getMonthValue()), counts);
+                }
+            } else {
+                int limit = "Bulanan".equals(chartRange) ? 30 : 7;
+                List<Map.Entry<LocalDate, Map<String, Integer>>> entries = new ArrayList<>(byDate.entrySet());
+                int start = Math.max(0, entries.size() - limit);
+                for (int i = start; i < entries.size(); i++) {
+                    LocalDate d = entries.get(i).getKey();
+                    buckets.put(String.format("%02d/%02d", d.getDayOfMonth(), d.getMonthValue()), entries.get(i).getValue());
+                }
+            }
+        }
+
+        for (String cat : categories) {
             XYChart.Series<String, Number> series = new XYChart.Series<>();
-            series.setName(categories[i]);
-            for (int d = 0; d < days.length; d++) {
-                XYChart.Data<String, Number> point = new XYChart.Data<>(days[d], data[i][d]);
+            series.setName(cat);
+            for (var entry : buckets.entrySet()) {
+                XYChart.Data<String, Number> point = new XYChart.Data<>(entry.getKey(), entry.getValue().getOrDefault(cat, 0));
                 series.getData().add(point);
-                final String name = categories[i];
                 point.nodeProperty().addListener((obs, oldNode, newNode) -> {
                     if (newNode != null) {
                         javafx.scene.control.Tooltip.install(newNode,
-                                new javafx.scene.control.Tooltip(name + " · " + point.getXValue() + " — " + point.getYValue() + " setoran"));
+                                new javafx.scene.control.Tooltip(cat + " · " + point.getXValue() + " — " + point.getYValue() + " setoran"));
                     }
                 });
             }
             chart.getData().add(series);
         }
+
+        int maxVal = 0;
+        for (var counts : buckets.values()) {
+            for (int v : counts.values()) {
+                if (v > maxVal) maxVal = v;
+            }
+        }
+        int tickUnit = Math.max(1, (int) Math.ceil(maxVal / 4.0));
+        yAxis.setAutoRanging(false);
+        yAxis.setMinorTickVisible(false);
+        yAxis.setLowerBound(0);
+        yAxis.setUpperBound(tickUnit * 4);
+        yAxis.setTickUnit(tickUnit);
+
         return chart;
+    }
+
+    private void incrementCategoryBucket(Map<String, Integer> bucket, Penjemputan p) {
+        if (bucket == null || p == null) return;
+        boolean matched = false;
+        if (p.getDetailList() != null) {
+            for (var d : p.getDetailList()) {
+                if (d.getSampah() != null && d.getSampah().getKategori() != null) {
+                    String kat = d.getSampah().getKategori().toUpperCase();
+                    if (bucket.containsKey(kat)) {
+                        bucket.put(kat, bucket.get(kat) + 1);
+                        matched = true;
+                    }
+                }
+            }
+        }
+        if (!matched) {
+            String catatan = p.getCatatan() != null ? p.getCatatan().toUpperCase() : "";
+            for (String kat : bucket.keySet()) {
+                if (catatan.contains(kat)) {
+                    bucket.put(kat, bucket.get(kat) + 1);
+                    return;
+                }
+            }
+            bucket.put("ORGANIK", bucket.getOrDefault("ORGANIK", 0) + 1);
+        }
     }
 
     /* ---------------- DATA SAMPAH ---------------- */
@@ -787,10 +1091,10 @@ public class DashboardView {
 
     private void editSampah(Sampah sel) {
         Map<String, String> init = new HashMap<>();
-        init.put("nama", sel.getNama());
-        init.put("kategori", sel.getKategori());
-        init.put("harga", sel.getHargaPerKg().toString());
-        init.put("deskripsi", sel.getDeskripsi());
+        init.put("nama", sel.getNama() != null ? sel.getNama() : "");
+        init.put("kategori", sel.getKategori() != null ? sel.getKategori() : "ORGANIK");
+        init.put("harga", sel.getHargaPerKg() != null ? sel.getHargaPerKg().toString() : "0");
+        init.put("deskripsi", sel.getDeskripsi() != null ? sel.getDeskripsi() : "");
         CrudDialog.showForm("Edit Sampah", "Update",
                 List.of(
                         new CrudDialog.FormField("nama", "Nama", ""),
@@ -820,12 +1124,26 @@ public class DashboardView {
         contentArea.getChildren().add(pageHeader("Edukasi Sampah", "Artikel dan panduan pemilahan sampah."));
 
         if (articles.isEmpty()) {
-            articles.add(new EdukasiArticle("Cara Memilah Sampah Organik", "ORGANIK", "https://placehold.co/600x300/1A5D3A/FFF?text=Organik",
-                    "Pisahkan sisa makanan, daun, dan kulit buah dari sampah lainnya. Simpan di wadah tertutup agar tidak berbau."));
-            articles.add(new EdukasiArticle("Botol Plastik Jadi Cuan", "ANORGANIK", "https://placehold.co/600x300/2563EB/FFF?text=Anorganik",
-                    "Cuci dan keringkan botol plastik sebelum disetor. Harga lebih tinggi untuk plastik bersih dan terpilah."));
-            articles.add(new EdukasiArticle("Cara Aman Membuang Baterai Bekas", "B3", "https://placehold.co/600x300/DC2626/FFF?text=B3",
-                    "Baterai bekas jangan dibuang ke saluran air. Kumpulkan dalam wadah kering dan serahkan ke bank sampah."));
+            if (!AppConfig.DEMO_MODE) {
+                List<Map<String, Object>> remote = ApiService.getEdukasi();
+                for (Map<String, Object> m : remote) {
+                    articles.add(new EdukasiArticle(
+                            m.get("id") instanceof Number ? ((Number) m.get("id")).longValue() : null,
+                            String.valueOf(m.getOrDefault("judul", "Artikel Edukasi")),
+                            String.valueOf(m.getOrDefault("kategori", "UMUM")),
+                            String.valueOf(m.getOrDefault("gambarUrl", "")),
+                            String.valueOf(m.getOrDefault("konten", ""))
+                    ));
+                }
+            }
+            if (articles.isEmpty()) {
+                articles.add(new EdukasiArticle(null, "Cara Memilah Sampah Organik", "ORGANIK", "https://placehold.co/600x300/141416/17C964?text=Organik",
+                        "Pisahkan sisa makanan, daun, dan kulit buah dari sampah lainnya. Simpan di wadah tertutup agar tidak berbau."));
+                articles.add(new EdukasiArticle(null, "Botol Plastik Jadi Cuan", "ANORGANIK", "https://placehold.co/600x300/141416/006FEE?text=Anorganik",
+                        "Cuci dan keringkan botol plastik sebelum disetor. Harga lebih tinggi untuk plastik bersih dan terpilah."));
+                articles.add(new EdukasiArticle(null, "Cara Aman Membuang Baterai Bekas", "B3", "https://placehold.co/600x300/141416/F31260?text=B3",
+                        "Baterai bekas jangan dibuang ke saluran air. Kumpulkan dalam wadah kering dan serahkan ke bank sampah."));
+            }
         }
 
         HBox bar = new HBox(10);
@@ -866,6 +1184,11 @@ public class DashboardView {
             HBox actions = new HBox(8);
             actions.getChildren().add(Ui.button("Edit", "btn-secondary", ev -> showArticleForm(a)));
             actions.getChildren().add(Ui.button("Hapus", "btn-danger-ghost", ev -> {
+                if (!AppConfig.DEMO_MODE && a.id != null) {
+                    new Thread(() -> {
+                        try { ApiService.deleteEdukasi(a.id); } catch (Exception ignored) { }
+                    }, "delete-edukasi").start();
+                }
                 articles.remove(a);
                 showEdukasi();
             }));
@@ -873,17 +1196,18 @@ public class DashboardView {
             card.getChildren().addAll(head, image, excerpt, actions);
             list.getChildren().add(card);
         }
-        if (articles.isEmpty()) {
-            list.getChildren().add(new EmptyState("Belum ada artikel", "Upload artikel pertama untuk mulai mengedukasi masyarakat."));
+        if (list.getChildren().isEmpty()) {
+            list.getChildren().add(new EmptyState("Belum ada artikel", "Upload artikel pertama atau ubah filter kategori."));
         }
         contentArea.getChildren().add(list);
     }
 
     private void showArticleForm(EdukasiArticle existing) {
-        Dialog<Void> dialog = new Dialog<>();
+        Dialog<Boolean> dialog = new Dialog<>();
         dialog.setTitle(existing == null ? "Upload Artikel" : "Edit Artikel");
         dialog.setHeaderText(null);
         dialog.getDialogPane().getStyleClass().add("glass-dialog");
+        CrudDialog.applyStyle(dialog);
 
         VBox form = new VBox(8);
         form.setPadding(new Insets(20));
@@ -919,16 +1243,29 @@ public class DashboardView {
         if (save != null) save.getStyleClass().addAll("btn", "btn-primary");
         if (cancel != null) cancel.getStyleClass().addAll("btn", "btn-ghost");
 
-        dialog.setResultConverter(btn -> btn == saveBtn ? (Void) null : null);
+        dialog.setResultConverter(btn -> btn == saveBtn ? Boolean.TRUE : null);
         dialog.showAndWait().ifPresent(ok -> {
+            if (!Boolean.TRUE.equals(ok)) return;
             String title = titleField.getText().trim();
-            if (title.isEmpty()) return;
+            if (title.isEmpty()) {
+                CrudDialog.showInfo("Validasi", "Judul artikel wajib diisi.");
+                return;
+            }
             String category = categoryField.getText().trim().toUpperCase();
             if (category.isEmpty()) category = "UMUM";
             if (existing == null) {
-                articles.add(new EdukasiArticle(title, category, imageField.getText(), contentAreaField.getText()));
+                Long createdId = null;
+                if (!AppConfig.DEMO_MODE) {
+                    try {
+                        Map<String, Object> saved = ApiService.createEdukasi(title, category, imageField.getText(), contentAreaField.getText());
+                        if (saved != null && saved.get("id") instanceof Number) {
+                            createdId = ((Number) saved.get("id")).longValue();
+                        }
+                    } catch (Exception ignored) { }
+                }
+                articles.add(new EdukasiArticle(createdId, title, category, imageField.getText(), contentAreaField.getText()));
             } else {
-                articles.set(articles.indexOf(existing), new EdukasiArticle(title, category, imageField.getText(), contentAreaField.getText()));
+                articles.set(articles.indexOf(existing), new EdukasiArticle(existing.id, title, category, imageField.getText(), contentAreaField.getText()));
             }
             showEdukasi();
         });
@@ -966,8 +1303,27 @@ public class DashboardView {
                 sd.setPrefWidth(120);
                 sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.ACCENT + ";");
                 Label pi = new Label(String.valueOf(d.get("poin")));
+                pi.setPrefWidth(90);
                 pi.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + Theme.WARNING + ";");
-                row.getChildren().addAll(nm, spacer, sd, pi);
+                Button topupBtn = Ui.button("Top-up", "btn-secondary", ev -> {
+                    CrudDialog.showForm("Top-up Saldo — " + d.get("nama"), "Top-up",
+                            List.of(new CrudDialog.FormField("jumlah", "Jumlah Top-up (Rp)", "50000")), null
+                    ).ifPresent(vals -> {
+                        try {
+                            BigDecimal amt = new BigDecimal(vals.getOrDefault("jumlah", "0").trim());
+                            Object uidObj = d.get("userId");
+                            if (!AppConfig.DEMO_MODE && uidObj instanceof Number) {
+                                ApiService.topupDompet(((Number) uidObj).longValue(), amt.doubleValue());
+                            }
+                            recordAudit("TOPUP", "Top-up Rp " + amt + " ke " + d.get("nama"));
+                            CrudDialog.showInfo("Berhasil", "Top-up Rp " + amt + " berhasil untuk " + d.get("nama") + ".");
+                            showDompet();
+                        } catch (Exception ex) {
+                            CrudDialog.showInfo("Error", "Gagal top-up: " + ex.getMessage());
+                        }
+                    });
+                });
+                row.getChildren().addAll(nm, spacer, sd, pi, topupBtn);
                 list.getChildren().add(row);
             }
         } else if ("Bank Sampah".equals(dompetMode)) {
@@ -1128,8 +1484,9 @@ public class DashboardView {
         dateBox.getChildren().addAll(dateLabel, datePicker);
         dateBox.getChildren().add(Ui.button("Export CSV", "btn-primary", e -> {
             LocalDate selected = datePicker.getValue();
-            java.io.File file = new java.io.File(System.getProperty("user.home"), "Desktop/Laporan-Resik-" + selected + ".csv");
-            try (java.io.PrintWriter pw = new java.io.PrintWriter(file)) {
+            java.io.File file = chooseExportFile("Export Laporan CSV", "Laporan-Resik-" + selected + ".csv", "CSV Files (*.csv)", "*.csv");
+            if (file == null) return;
+            try (java.io.PrintWriter pw = new java.io.PrintWriter(file, java.nio.charset.StandardCharsets.UTF_8)) {
                 pw.println("Tanggal,ID,Alamat,Status,Total Pembayaran");
                 int totalSetoran = 0;
                 BigDecimal totalPembayaran = BigDecimal.ZERO;
@@ -1140,14 +1497,15 @@ public class DashboardView {
                         BigDecimal total = p.getTransaksi() != null ? p.getTransaksi().getTotalHarga() : BigDecimal.ZERO;
                         totalPembayaran = totalPembayaran.add(total);
                         if (p.getDetailList() != null) for (var d : p.getDetailList()) if (d.getBeratAktual() != null) totalKg += d.getBeratAktual().doubleValue();
-                        pw.println(selected + "," + String.format("#%03d", p.getId()) + ",\"" + p.getAlamat() + "\"," + p.getStatus() + ",Rp " + total);
+                        String safeAlamat = p.getAlamat() != null ? p.getAlamat().replace("\"", "\"\"") : "";
+                        pw.println(selected + "," + String.format("#%03d", p.getId()) + ",\"" + safeAlamat + "\"," + p.getStatus() + ",Rp " + total);
                     }
                 }
                 pw.println();
                 pw.println("Total Setoran," + totalSetoran);
                 pw.println("Total Pembayaran,Rp " + totalPembayaran);
-                pw.println("Total Sampah (kg)," + String.format("%.1f", totalKg));
-                pw.println("Estimasi CO2 Reduction (kg)," + String.format("%.1f", totalKg * 2));
+                pw.println("Total Sampah (kg)," + String.format(Locale.US, "%.1f", totalKg));
+                pw.println("Estimasi CO2 Reduction (kg)," + String.format(Locale.US, "%.1f", totalKg * 2));
                 CrudDialog.showInfo("Berhasil", "Laporan CSV di-export ke:\n" + file.getAbsolutePath());
             } catch (Exception ex) {
                 CrudDialog.showInfo("Error", "Gagal export: " + ex.getMessage());
@@ -1229,16 +1587,10 @@ public class DashboardView {
     }
 
     private String namaMasyarakat(Penjemputan p) {
-        Map<Long, String> names = Map.of(
-                1L, "Budi Santoso",
-                2L, "Siti Nurhaliza",
-                3L, "Ahmad Fauzi",
-                4L, "Rina Marlina",
-                5L, "Dewi Anggraini",
-                6L, "Andi Saputra",
-                7L, "Maya Puspita",
-                8L, "Rizky Ramadhan");
-        return names.getOrDefault(p.getId(), "Masyarakat #" + p.getId());
+        if (p.getUser() != null && p.getUser().getNama() != null && !p.getUser().getNama().isBlank()) {
+            return p.getUser().getNama();
+        }
+        return "Masyarakat #" + p.getId();
     }
 
     private boolean matchesBank(Penjemputan p) {
@@ -1262,11 +1614,25 @@ public class DashboardView {
         kategoriCount.put("RESIDU", 0);
 
         for (Penjemputan p : dayItems) {
-            String catatan = p.getCatatan() != null ? p.getCatatan().toUpperCase() : "";
-            for (String kat : kategoriCount.keySet()) {
-                if (catatan.contains(kat)) {
-                    kategoriCount.put(kat, kategoriCount.get(kat) + 1);
-                    break;
+            boolean matched = false;
+            if (p.getDetailList() != null) {
+                for (var d : p.getDetailList()) {
+                    if (d.getSampah() != null && d.getSampah().getKategori() != null) {
+                        String kat = d.getSampah().getKategori().toUpperCase();
+                        if (kategoriCount.containsKey(kat)) {
+                            kategoriCount.put(kat, kategoriCount.get(kat) + 1);
+                            matched = true;
+                        }
+                    }
+                }
+            }
+            if (!matched) {
+                String catatan = p.getCatatan() != null ? p.getCatatan().toUpperCase() : "";
+                for (String kat : kategoriCount.keySet()) {
+                    if (catatan.contains(kat)) {
+                        kategoriCount.put(kat, kategoriCount.get(kat) + 1);
+                        break;
+                    }
                 }
             }
         }
@@ -1278,9 +1644,27 @@ public class DashboardView {
             return;
         }
 
-        LineChart<String, Number> trendChart = createCategoryLineChart();
-        trendChart.setPrefHeight(210);
-        chartBox.getChildren().add(trendChart);
+        CategoryAxis bx = new CategoryAxis();
+        NumberAxis by = new NumberAxis();
+        by.setLabel("Jumlah");
+        int maxBar = kategoriCount.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        int barTick = Math.max(1, (int) Math.ceil(maxBar / 4.0));
+        by.setAutoRanging(false);
+        by.setMinorTickVisible(false);
+        by.setLowerBound(0);
+        by.setUpperBound(barTick * 4);
+        by.setTickUnit(barTick);
+        BarChart<String, Number> barChart = new BarChart<>(bx, by);
+        barChart.setLegendVisible(false);
+        barChart.setAnimated(false);
+        barChart.setPrefHeight(210);
+        barChart.getStyleClass().add("glass-chart");
+        XYChart.Series<String, Number> barSeries = new XYChart.Series<>();
+        for (var entry : kategoriCount.entrySet()) {
+            barSeries.getData().add(new XYChart.Data<>(entry.getKey(), entry.getValue()));
+        }
+        barChart.getData().add(barSeries);
+        chartBox.getChildren().add(barChart);
 
         Separator sep = new Separator();
         sep.setPadding(new Insets(8, 0, 8, 0));
@@ -1366,46 +1750,68 @@ public class DashboardView {
                     List.of(
                             new CrudDialog.FormField("nama", "Nama Lengkap", "Nama sesuai KTP"),
                             new CrudDialog.FormField("email", "Email", "nama@mail.com"),
+                            new CrudDialog.FormField("password", "Password", "Minimal 6 karakter"),
                             new CrudDialog.FormField("role", "Role", "MASYARAKAT/PETUGAS/ADMIN"),
                             new CrudDialog.FormField("telp", "No. Telepon", "08xx-xxxx-xxxx"),
-                            new CrudDialog.FormField("alamat", "Alamat", "Alamat lengkap"),
-                            new CrudDialog.FormField("ktp", "Nomor KTP", "16 digit NIK"),
-                            new CrudDialog.FormField("foto", "Foto Bank Sampah", "Pilih file foto...")
+                            new CrudDialog.FormField("alamat", "Alamat", "Alamat lengkap")
                     ), null
             ).ifPresent(vals -> {
-                Map<String, Object> m = new HashMap<>();
-                m.put("id", System.currentTimeMillis() % 1000);
-                m.put("nama", vals.get("nama"));
-                m.put("email", vals.get("email"));
-                m.put("role", vals.get("role").toUpperCase());
-                m.put("telp", vals.get("telp"));
-                m.put("alamat", vals.get("alamat"));
-                m.put("ktp", vals.get("ktp"));
-                m.put("foto", vals.get("foto"));
-                m.put("saldo", "0");
-                m.put("poin", "0");
-                DummyData.getUserList().add(m);
-                showUsers();
-                CrudDialog.showInfo("Berhasil", "User baru ditambahkan.");
+                String namaVal = vals.getOrDefault("nama", "").trim();
+                String emailVal = vals.getOrDefault("email", "").trim();
+                String passVal = vals.getOrDefault("password", "").trim();
+                String roleVal = vals.getOrDefault("role", "MASYARAKAT").trim().toUpperCase();
+                if (namaVal.isEmpty() || emailVal.isEmpty() || (passVal.isEmpty() && !AppConfig.DEMO_MODE)) {
+                    CrudDialog.showInfo("Validasi", "Nama, email, dan password wajib diisi.");
+                    return;
+                }
+                if (AppConfig.DEMO_MODE) {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", System.currentTimeMillis() % 1000);
+                    m.put("nama", namaVal);
+                    m.put("email", emailVal);
+                    m.put("role", roleVal);
+                    m.put("noTelp", vals.get("telp"));
+                    m.put("alamat", vals.get("alamat"));
+                    m.put("saldo", 0);
+                    m.put("poin", 0);
+                    DummyData.getUserList().add(m);
+                    showUsers();
+                    CrudDialog.showInfo("Berhasil", "User baru ditambahkan (Demo).");
+                    return;
+                }
+                new Thread(() -> {
+                    try {
+                        ApiService.registerUser(namaVal, emailVal, passVal, roleVal,
+                                vals.getOrDefault("alamat", ""), vals.getOrDefault("telp", ""));
+                        javafx.application.Platform.runLater(() -> {
+                            showUsers();
+                            CrudDialog.showInfo("Berhasil", "User baru didaftarkan di VPS.");
+                        });
+                    } catch (Exception ex) {
+                        javafx.application.Platform.runLater(() ->
+                                CrudDialog.showInfo("Error", "Gagal daftar user: " + ex.getMessage()));
+                    }
+                }, "register-user").start();
             });
         }));
         bar.getChildren().add(Ui.button("Upload Foto", "btn-secondary", e -> pilihFileGambar("Upload Foto KTP atau Bank Sampah")));
         bar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> showUsers()));
         contentArea.getChildren().addAll(bar, new Separator());
 
-        List<Map<String, Object>> vpsUsers = ApiService.getLeaderboard();
+        List<Map<String, Object>> vpsUsers = AppConfig.DEMO_MODE ? List.of() : ApiService.getUsers();
         List<Map<String, Object>> userList = new ArrayList<>();
         for (Map<String, Object> u : vpsUsers) {
             Map<String, Object> m = new HashMap<>();
-            m.put("id", u.get("userId"));
+            m.put("id", u.getOrDefault("id", u.get("userId")));
             m.put("nama", u.getOrDefault("nama", "?"));
-            m.put("email", "-");
-            m.put("role", "MASYARAKAT");
-            m.put("telp", "-");
-            m.put("saldo", u.getOrDefault("saldo", 0));
-            m.put("poin", u.getOrDefault("poin", 0));
+            m.put("email", u.getOrDefault("email", "-"));
+            m.put("role", u.getOrDefault("role", "MASYARAKAT"));
+            m.put("telp", u.getOrDefault("noTelp", u.getOrDefault("telp", "-")));
+            m.put("saldo", u.getOrDefault("saldoDompet", u.getOrDefault("saldo", 0)));
+            m.put("poin", u.getOrDefault("poinReward", u.getOrDefault("poin", 0)));
             userList.add(m);
         }
+        totalUserCount = userList.size();
         if (userList.isEmpty()) userList = DummyData.getUserList();
 
         TableView<Map<String, Object>> table = styledTable();
@@ -1414,40 +1820,53 @@ public class DashboardView {
         c1.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("id"))));
         TableColumn<Map<String, Object>, String> c2 = new TableColumn<>("Nama");
         c2.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("nama"))));
+        TableColumn<Map<String, Object>, String> cEmail = new TableColumn<>("Email");
+        cEmail.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().getOrDefault("email", "-"))));
         TableColumn<Map<String, Object>, String> c3 = new TableColumn<>("Role");
         c3.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("role"))));
         TableColumn<Map<String, Object>, String> c4 = new TableColumn<>("Saldo");
         c4.setCellValueFactory(d -> {
             Object s = d.getValue().get("saldo");
-            return new SimpleStringProperty(s instanceof Number ? "Rp " + ((Number) s).doubleValue() : "-");
+            return new SimpleStringProperty(s instanceof Number ? "Rp " + ((Number) s).doubleValue() : String.valueOf(s));
         });
         TableColumn<Map<String, Object>, String> c5 = new TableColumn<>("Poin");
         c5.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("poin"))));
-        table.getColumns().addAll(c1, c2, c3, c4, c5);
+        table.getColumns().addAll(c1, c2, cEmail, c3, c4, c5);
         contentArea.getChildren().add(table);
     }
 
     /* ---------------- CHAT CLIENT ---------------- */
 
-    /** Opens the chat as a two-pane popup in the bottom-left corner. */
+    /** Opens the chat as a two-pane popup in the bottom-right corner. */
     private void showChatPopup() {
+        if (chatPopupStage != null && chatPopupStage.isShowing()) {
+            chatPopupStage.toFront();
+            return;
+        }
         Stage stage = new Stage();
+        chatPopupStage = stage;
         stage.initStyle(StageStyle.UTILITY);
         stage.setTitle("Pesan");
+        stage.setOnHidden(ev -> {
+            popupClientList = null;
+            popupChatList = null;
+            popupMsgField = null;
+            chatPopupStage = null;
+        });
 
         HBox chatRoot = new HBox();
         chatRoot.setMinSize(780, 500);
         chatRoot.setPrefSize(780, 500);
-        chatRoot.setStyle("-fx-background-color: white; -fx-background-radius: 16; -fx-border-color: #E5E7EB; -fx-border-width: 1; -fx-border-radius: 16;");
+        chatRoot.setStyle("-fx-background-color: #141416; -fx-background-radius: 20; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1; -fx-border-radius: 20;");
 
         VBox leftPanel = new VBox();
         leftPanel.setPrefWidth(310);
         leftPanel.setMinWidth(310);
-        leftPanel.setStyle("-fx-background-color: white; -fx-background-radius: 16 0 0 16; -fx-border-color: #E5E7EB; -fx-border-width: 0 1 0 0;");
+        leftPanel.setStyle("-fx-background-color: #141416; -fx-background-radius: 20 0 0 20; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 0 1 0 0;");
 
         HBox leftHeader = new HBox(10);
         leftHeader.setPadding(new Insets(14, 16, 12, 16));
-        leftHeader.setStyle("-fx-background-color: " + Theme.ACCENT + "; -fx-background-radius: 16 0 0 0;");
+        leftHeader.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 20 0 0 0; -fx-border-color: rgba(255,255,255,0.06); -fx-border-width: 0 0 1 0;");
         leftHeader.setAlignment(Pos.CENTER_LEFT);
         Label statusDot = new Label("●");
         statusDot.setStyle("-fx-text-fill: #FBBF24; -fx-font-size: 12px;");
@@ -1513,18 +1932,18 @@ public class DashboardView {
                 row.getChildren().addAll(avatarPane, textCol, rightCol);
                 setGraphic(row);
                 setText(null);
-                setStyle("-fx-background-color: " + (isSelected() ? "#F0F9F4" : "white") + "; -fx-border-color: #F1F5F9; -fx-border-width: 0 0 1px 0;");
+                setStyle("-fx-background-color: " + (isSelected() ? "#242428" : "#141416") + "; -fx-border-color: rgba(255,255,255,0.06); -fx-border-width: 0 0 1px 0;");
             }
         });
         leftPanel.getChildren().addAll(leftHeader, popupClientList);
 
         VBox rightPanel = new VBox();
-        rightPanel.setStyle("-fx-background-color: #F5F7F5; -fx-background-radius: 0 16 16 0;");
+        rightPanel.setStyle("-fx-background-color: #0C0C0E; -fx-background-radius: 0 20 20 0;");
         HBox.setHgrow(rightPanel, Priority.ALWAYS);
 
         HBox chatHeader = new HBox(10);
         chatHeader.setPadding(new Insets(12, 18, 12, 18));
-        chatHeader.setStyle("-fx-background-color: " + Theme.ACCENT + "; -fx-background-radius: 0 16 0 0;");
+        chatHeader.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 0 20 0 0; -fx-border-color: rgba(255,255,255,0.06); -fx-border-width: 0 0 1 0;");
         chatHeader.setAlignment(Pos.CENTER_LEFT);
 
         Circle chatAvatar = new Circle(18);
@@ -1545,7 +1964,7 @@ public class DashboardView {
         chatHeader.getChildren().addAll(chatAvatarPane, chatTitleBox, hs2);
 
         popupChatList = new ListView<>();
-        popupChatList.setStyle("-fx-background-color: #F5F7F5; -fx-border-color: transparent;");
+        popupChatList.setStyle("-fx-background-color: #0C0C0E; -fx-border-color: transparent;");
         VBox.setVgrow(popupChatList, Priority.ALWAYS);
         popupChatList.setCellFactory(lv -> new ListCell<HBox>() {
             @Override
@@ -1553,17 +1972,17 @@ public class DashboardView {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setGraphic(null);
-                    setStyle("-fx-background-color: #F5F7F5; -fx-padding: 2 8;");
+                    setStyle("-fx-background-color: #0C0C0E; -fx-padding: 2 8;");
                 } else {
                     setGraphic(item);
-                    setStyle("-fx-background-color: #F5F7F5; -fx-padding: 2 8;");
+                    setStyle("-fx-background-color: #0C0C0E; -fx-padding: 2 8;");
                 }
             }
         });
 
         HBox inputRow = new HBox(8);
         inputRow.setPadding(new Insets(10, 16, 10, 16));
-        inputRow.setStyle("-fx-background-color: white; -fx-border-color: #E5E7EB; -fx-border-width: 1 0 0 0;");
+        inputRow.setStyle("-fx-background-color: #141416; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1 0 0 0;");
         inputRow.setAlignment(Pos.CENTER);
 
         popupMsgField = Ui.textField("Ketik pesan...");
@@ -1577,14 +1996,16 @@ public class DashboardView {
         chatRoot.getChildren().addAll(leftPanel, rightPanel);
 
         Scene scene = new Scene(chatRoot);
+        var css = getClass().getResource("/style.css");
+        if (css != null) scene.getStylesheets().add(css.toExternalForm());
         stage.setScene(scene);
         javafx.geometry.Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
-        stage.setX(bounds.getMaxX() - 780 - 24);
-        stage.setY(bounds.getMaxY() - 572);
+        stage.setX(Math.max(bounds.getMinX() + 16, bounds.getMaxX() - 780 - 24));
+        stage.setY(Math.max(bounds.getMinY() + 16, bounds.getMaxY() - 572));
         stage.show();
 
         popupClientList.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal == null) return;
+            if (isUpdatingClientList || newVal == null) return;
             String[] parts = newVal.split("\\|", -1);
             String uid = parts[0];
             String nama = clientNames.getOrDefault(uid, "User #" + uid);
@@ -1636,11 +2057,11 @@ public class DashboardView {
 
         VBox leftPanel = new VBox();
         leftPanel.setPrefWidth(340);
-        leftPanel.setStyle("-fx-background-color: rgba(255,255,255,0.96); -fx-background-radius: 18 0 0 18; -fx-border-color: rgba(255,255,255,0.9); -fx-border-width: 1 0 1 1;");
+        leftPanel.setStyle("-fx-background-color: #141416; -fx-background-radius: 22 0 0 22; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1 1 1 1;");
 
         HBox leftHeader = new HBox(10);
         leftHeader.setPadding(new Insets(16, 16, 12, 16));
-        leftHeader.setStyle("-fx-background-color: linear-gradient(to right, #0D4E2C, #1A5D3A); -fx-background-radius: 18 0 0 0;");
+        leftHeader.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 22 0 0 0; -fx-border-color: rgba(255,255,255,0.06); -fx-border-width: 0 0 1 0;");
         leftHeader.setAlignment(Pos.CENTER_LEFT);
 
         Label statusDot = new Label("●");
@@ -1711,7 +2132,7 @@ public class DashboardView {
                 row.getChildren().addAll(avatarPane, textCol, rightCol);
                 setGraphic(row);
                 setText(null);
-                setStyle("-fx-background-color: " + (isSelected() ? "#F0F9F4" : (getIndex() % 2 == 0 ? "#FAFAFA" : "#FFFFFF")) + "; -fx-border-color: #F1F5F9; -fx-border-width: 0 0 1px 0;");
+                setStyle("-fx-background-color: " + (isSelected() ? "#242428" : (getIndex() % 2 == 0 ? "#141416" : "#161619")) + "; -fx-border-color: rgba(255,255,255,0.05); -fx-border-width: 0 0 1px 0;");
             }
         });
 
@@ -1719,12 +2140,12 @@ public class DashboardView {
 
         VBox rightPanel = new VBox();
         HBox.setHgrow(rightPanel, Priority.ALWAYS);
-        rightPanel.setStyle("-fx-background-color: rgba(232,241,236,0.92); -fx-background-radius: 0 18 18 0; -fx-border-color: rgba(255,255,255,0.9); -fx-border-width: 1 1 1 0;");
+        rightPanel.setStyle("-fx-background-color: #0C0C0E; -fx-background-radius: 0 22 22 0; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1 1 1 0;");
 
         HBox chatHeaderBar = new HBox(12);
         chatHeaderBar.setId("chatHeaderBar");
         chatHeaderBar.setPadding(new Insets(12, 20, 12, 20));
-        chatHeaderBar.setStyle("-fx-background-color: linear-gradient(to right, #0D4E2C, #1A5D3A); -fx-background-radius: 0 18 0 0;");
+        chatHeaderBar.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 0 22 0 0; -fx-border-color: rgba(255,255,255,0.06); -fx-border-width: 0 0 1 0;");
         chatHeaderBar.setAlignment(Pos.CENTER_LEFT);
 
         Circle chatAvatar = new Circle(20);
@@ -1748,7 +2169,7 @@ public class DashboardView {
 
         ListView<HBox> chatList = new ListView<>();
         chatList.setId("chatList");
-        chatList.setStyle("-fx-background-color: rgba(232,241,236,0.92); -fx-border-color: transparent;");
+        chatList.setStyle("-fx-background-color: #0C0C0E; -fx-border-color: transparent;");
         VBox.setVgrow(chatList, Priority.ALWAYS);
         chatList.setCellFactory(lv -> new ListCell<HBox>() {
             @Override
@@ -1756,10 +2177,10 @@ public class DashboardView {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setGraphic(null);
-                    setStyle("-fx-background-color: rgba(232,241,236,0.92); -fx-padding: 2 8;");
+                    setStyle("-fx-background-color: #0C0C0E; -fx-padding: 2 8;");
                 } else {
                     setGraphic(item);
-                    setStyle("-fx-background-color: rgba(232,241,236,0.92); -fx-padding: 2 8;");
+                    setStyle("-fx-background-color: #0C0C0E; -fx-padding: 2 8;");
                 }
             }
         });
@@ -1767,18 +2188,18 @@ public class DashboardView {
         HBox inputRow = new HBox(8);
         inputRow.setId("inputRow");
         inputRow.setPadding(new Insets(10, 20, 10, 20));
-        inputRow.setStyle("-fx-background-color: rgba(255,255,255,0.9);");
+        inputRow.setStyle("-fx-background-color: #141416; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1 0 0 0;");
         inputRow.setAlignment(Pos.CENTER);
 
         TextField msgField = Ui.textField("Pilih percakapan dulu...");
         msgField.setId("msgField");
         msgField.setDisable(true);
-        msgField.setStyle("-fx-background-color: white; -fx-background-radius: 24; -fx-border-radius: 24; -fx-padding: 12 18; -fx-border-color: rgba(20,60,40,0.12); -fx-font-size: 15px;");
+        msgField.setStyle("-fx-background-color: #1F1F22; -fx-text-fill: #FFFFFF; -fx-prompt-text-fill: #6B6B70; -fx-background-radius: 999; -fx-border-radius: 999; -fx-padding: 11 18; -fx-border-color: rgba(255,255,255,0.08); -fx-font-size: 14px;");
         HBox.setHgrow(msgField, Priority.ALWAYS);
         msgField.setOnAction(e -> doAdminSend(msgField));
 
         Button sendBtn = Ui.button("Kirim", "btn-primary", e -> doAdminSend(msgField));
-        sendBtn.setStyle("-fx-background-color: linear-gradient(to bottom, #2D7A4F, #1A5D3A); -fx-text-fill: white; -fx-background-radius: 24; -fx-padding: 12 20; -fx-font-size: 15px; -fx-font-weight: 800; -fx-cursor: hand;");
+        sendBtn.setStyle("-fx-background-color: #006FEE; -fx-text-fill: white; -fx-background-radius: 999; -fx-padding: 11 22; -fx-font-size: 14px; -fx-font-weight: 700; -fx-cursor: hand;");
 
         inputRow.getChildren().addAll(msgField, sendBtn);
         rightPanel.getChildren().addAll(chatHeaderBar, chatList, inputRow);
@@ -1787,7 +2208,7 @@ public class DashboardView {
         contentArea.getChildren().add(chatRoot);
 
         clientList.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal == null) return;
+            if (isUpdatingClientList || newVal == null) return;
             String[] parts = newVal.split("\\|", -1);
             String uid = parts[0];
             String nama = clientNames.getOrDefault(uid, "User #" + uid);
@@ -1892,7 +2313,6 @@ public class DashboardView {
 
     @SuppressWarnings("unchecked")
     private void loadClientListAsync(ListView<String> clientList) {
-        if (clientList == null) return;
         try {
             List<Map<String, Object>> latestChats = ApiClient.getList("/chat/latest");
             ObservableList<String> items = FXCollections.observableArrayList();
@@ -1923,14 +2343,22 @@ public class DashboardView {
             }
             final ObservableList<String> finalItems = items;
             javafx.application.Platform.runLater(() -> {
-                int selIdx = clientList.getSelectionModel().getSelectedIndex();
-                clientList.getItems().setAll(finalItems);
-                if (selIdx >= 0 && selIdx < finalItems.size()) {
-                    clientList.getSelectionModel().select(selIdx);
+                if (clientList != null) {
+                    isUpdatingClientList = true;
+                    try {
+                        int selIdx = clientList.getSelectionModel().getSelectedIndex();
+                        clientList.getItems().setAll(finalItems);
+                        if (selIdx >= 0 && selIdx < finalItems.size()) {
+                            clientList.getSelectionModel().select(selIdx);
+                        }
+                    } finally {
+                        isUpdatingClientList = false;
+                    }
                 }
-                long unread = clientHasUnread.values().stream().filter(Boolean::booleanValue).count();
+                long unreadCount = clientHasUnread.values().stream().filter(Boolean::booleanValue).count();
+                unreadChat = (int) unreadCount;
                 if (chatUnreadLabel != null) {
-                    chatUnreadLabel.setText(String.valueOf(unread));
+                    chatUnreadLabel.setText(String.valueOf(unreadCount));
                 }
             });
         } catch (Exception e) {
@@ -2000,16 +2428,16 @@ public class DashboardView {
 
         if (fromAdmin) {
             row.setAlignment(Pos.CENTER_RIGHT);
-            bubble.setStyle("-fx-background-color: linear-gradient(to bottom, #2D7A4F, #1A5D3A); -fx-background-radius: 14 14 4 14;");
+            bubble.setStyle("-fx-background-color: #006FEE; -fx-background-radius: 16 16 4 16;");
             msgLbl.setTextFill(Color.WHITE);
             timeLbl.setTextFill(Color.web("rgba(255,255,255,0.78)"));
             Label tick = new Label(" ✓✓");
             tick.setFont(Theme.font(11));
-            tick.setTextFill(Color.web("#A7F3D0"));
+            tick.setTextFill(Color.web("#93C5FD"));
             metaRow.getChildren().addAll(timeLbl, tick);
         } else {
             row.setAlignment(Pos.CENTER_LEFT);
-            bubble.setStyle("-fx-background-color: rgba(255,255,255,0.96); -fx-background-radius: 14 14 14 4;");
+            bubble.setStyle("-fx-background-color: #1C1C1F; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1; -fx-border-radius: 16 16 16 4; -fx-background-radius: 16 16 16 4;");
             msgLbl.setTextFill(Color.web(Theme.TEXT));
             timeLbl.setTextFill(Color.web(Theme.TEXT_SUBTLE));
             metaRow.getChildren().add(timeLbl);
@@ -2056,6 +2484,8 @@ public class DashboardView {
     private void showLokasi() {
         contentArea.getChildren().clear();
         contentArea.getChildren().add(pageHeader("Lokasi Bank Sampah", "Kelola lokasi bank sampah (VPS)."));
+
+        List<Map<String, Object>> lokasiList = AppConfig.DEMO_MODE ? List.of() : ApiService.getLokasi();
 
         HBox bar = new HBox(10);
         bar.getChildren().add(Ui.button("Tambah Lokasi", "btn-primary", e -> {
@@ -2106,39 +2536,71 @@ public class DashboardView {
                             new CrudDialog.FormField("nama", "Nama", ""),
                             new CrudDialog.FormField("alamat", "Alamat", ""),
                             new CrudDialog.FormField("jam", "Jam Operasional", ""),
-                            new CrudDialog.FormField("telepon", "Telepon", ""),
-                            new CrudDialog.FormField("rekening", "Rekening Pencairan", "BCA 8820 1234 5678"),
-                            new CrudDialog.FormField("foto", "Foto Bank Sampah", "Pilih file foto...")
+                            new CrudDialog.FormField("telepon", "Telepon", "")
                     ), init
             ).ifPresent(vals -> {
-                sel[0] = vals.get("nama");
-                sel[1] = vals.get("alamat");
-                sel[2] = vals.get("jam");
-                sel[3] = vals.get("telepon");
-                tbl.refresh();
-                CrudDialog.showInfo("Berhasil", "Lokasi diperbarui.");
+                Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
+                if (lokasiId != null && !AppConfig.DEMO_MODE) {
+                    try {
+                        ApiService.updateLokasi(lokasiId, vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"), true);
+                        showLokasi();
+                        CrudDialog.showInfo("Berhasil", "Lokasi diperbarui di VPS.");
+                    } catch (Exception ex) {
+                        CrudDialog.showInfo("Error", "Gagal update lokasi: " + ex.getMessage());
+                    }
+                } else {
+                    sel[0] = vals.get("nama");
+                    sel[1] = vals.get("alamat");
+                    sel[2] = vals.get("jam");
+                    sel[3] = vals.get("telepon");
+                    tbl.refresh();
+                    CrudDialog.showInfo("Berhasil", "Lokasi diperbarui (lokal).");
+                }
             });
+        }));
+        bar.getChildren().add(Ui.button("Hapus", "btn-danger-ghost", e -> {
+            TableView<String[]> tbl = (TableView<String[]>) contentArea.getChildren().stream()
+                    .filter(n -> n instanceof TableView).findFirst().orElse(null);
+            if (tbl == null) return;
+            String[] sel = tbl.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu");
+                return;
+            }
+            if (!CrudDialog.showDeleteConfirm(sel[0])) return;
+            Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
+            if (lokasiId != null && !AppConfig.DEMO_MODE) {
+                try {
+                    ApiService.deleteLokasi(lokasiId);
+                    showLokasi();
+                    CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
+                } catch (Exception ex) {
+                    CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
+                }
+            } else {
+                tbl.getItems().remove(sel);
+            }
         }));
         bar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> showLokasi()));
         contentArea.getChildren().addAll(bar, new Separator());
 
-        List<Map<String, Object>> lokasiList = ApiService.getLokasi();
         String[][] lokasiData;
         if (lokasiList.isEmpty()) {
             lokasiData = new String[][] {
-                    {"Bank Sampah Resik Pusat", "Jl. Merdeka No. 45, Jakarta Pusat", "08:00-17:00", "0812-3456-7890"},
-                    {"Bank Sampah Resik Selatan", "Jl. Margonda Raya No. 10, Depok", "07:00-16:00", "0813-9876-5432"},
-                    {"Bank Sampah Resik Timur", "Jl. Raya Bekasi KM 20, Bekasi", "08:00-16:00", "0815-1111-2222"},
-                    {"Bank Sampah Resik Barat", "Jl. Daan Mogot No. 88, Tangerang", "09:00-17:00", "0817-3333-4444"}
+                    {"Bank Sampah Resik Pusat", "Jl. Merdeka No. 45, Jakarta Pusat", "08:00-17:00", "0812-3456-7890", ""},
+                    {"Bank Sampah Resik Selatan", "Jl. Margonda Raya No. 10, Depok", "07:00-16:00", "0813-9876-5432", ""},
+                    {"Bank Sampah Resik Timur", "Jl. Raya Bekasi KM 20, Bekasi", "08:00-16:00", "0815-1111-2222", ""},
+                    {"Bank Sampah Resik Barat", "Jl. Daan Mogot No. 88, Tangerang", "09:00-17:00", "0817-3333-4444", ""}
             };
         } else {
-            lokasiData = new String[lokasiList.size()][4];
+            lokasiData = new String[lokasiList.size()][5];
             for (int i = 0; i < lokasiList.size(); i++) {
                 Map<String, Object> l = lokasiList.get(i);
                 lokasiData[i][0] = String.valueOf(l.getOrDefault("nama", ""));
                 lokasiData[i][1] = String.valueOf(l.getOrDefault("alamat", ""));
                 lokasiData[i][2] = String.valueOf(l.getOrDefault("jamOperasional", ""));
                 lokasiData[i][3] = String.valueOf(l.getOrDefault("telepon", ""));
+                lokasiData[i][4] = l.get("id") != null ? String.valueOf(l.get("id")) : "";
             }
         }
 
@@ -2232,6 +2694,20 @@ public class DashboardView {
         actionBar.getChildren().add(Ui.button("Simpan Perubahan", "btn-primary", e -> {
             AppConfig.userName = namaField.getText().trim();
             AppConfig.userEmail = emailField.getText().trim();
+            if (accountNameLabel != null) {
+                accountNameLabel.setText(AppConfig.userName);
+            }
+            if (!AppConfig.DEMO_MODE) {
+                String alamatVal = alamatArea.getText().trim();
+                String telpVal = telpField.getText().trim();
+                new Thread(() -> {
+                    try {
+                        ApiService.updateProfil(AppConfig.userName, alamatVal, telpVal);
+                    } catch (Exception ignored) {
+                    }
+                }, "update-profil").start();
+            }
+            recordAudit("PROFIL", "Update profil akun " + AppConfig.userName);
             CrudDialog.showInfo("Berhasil", "Profil berhasil diperbarui.");
             showProfil();
         }));
@@ -2248,6 +2724,7 @@ public class DashboardView {
         dialog.setTitle("Detail Bank Sampah");
         dialog.setHeaderText(null);
         dialog.getDialogPane().getStyleClass().add("glass-dialog");
+        CrudDialog.applyStyle(dialog);
 
         VBox box = new VBox(8);
         box.setPadding(new Insets(20));
@@ -2275,8 +2752,19 @@ public class DashboardView {
         dialog.showAndWait();
     }
 
+    private java.io.File chooseExportFile(String title, String defaultFileName, String extDesc, String extPattern) {
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle(title);
+        fc.setInitialFileName(defaultFileName);
+        java.io.File desktopDir = new java.io.File(System.getProperty("user.home"), "Desktop");
+        fc.setInitialDirectory(desktopDir.isDirectory() ? desktopDir : new java.io.File(System.getProperty("user.home")));
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter(extDesc, extPattern));
+        return fc.showSaveDialog(view.getScene().getWindow());
+    }
+
     private void exportLaporanPdf(LocalDate selected) {
-        java.io.File file = new java.io.File(System.getProperty("user.home"), "Desktop/Laporan-Resik-" + selected + ".pdf");
+        java.io.File file = chooseExportFile("Export Laporan PDF", "Laporan-Resik-" + selected + ".pdf", "PDF Files (*.pdf)", "*.pdf");
+        if (file == null) return;
         try (java.io.FileOutputStream fos = new java.io.FileOutputStream(file)) {
             com.lowagie.text.Document doc = new com.lowagie.text.Document();
             com.lowagie.text.pdf.PdfWriter.getInstance(doc, fos);
@@ -2326,6 +2814,10 @@ public class DashboardView {
     }
 
     private TableView<String[]> quickTable(String[] headers, String[][] rows) {
+        return quickTable(headers, FXCollections.observableArrayList(Arrays.asList(rows)));
+    }
+
+    private TableView<String[]> quickTable(String[] headers, ObservableList<String[]> items) {
         TableView<String[]> table = styledTable();
         for (int i = 0; i < headers.length; i++) {
             final int idx = i;
@@ -2334,7 +2826,7 @@ public class DashboardView {
                     idx < data.getValue().length ? data.getValue()[idx] : ""));
             table.getColumns().add(col);
         }
-        table.setItems(FXCollections.observableArrayList(Arrays.asList(rows)));
+        table.setItems(items);
         return table;
     }
 
@@ -2345,11 +2837,7 @@ public class DashboardView {
         contentArea.getChildren().add(Ui.heading("Bank Sampah"));
         TableView<String[]> bank = quickTable(
                 new String[]{"ID", "Nama Bank Sampah", "KTP", "Foto Bank", "Rekening", "Status"},
-                new String[][]{
-                        {"1", "Bank Sampah Resik Pusat", "3201234567890001", "Ada", "BCA 8820 1234 5678", "MENUNGGU"},
-                        {"2", "Bank Sampah Resik Selatan", "3201234567890002", "Ada", "Mandiri 1300 9876 5432", "MENUNGGU"},
-                        {"3", "Bank Sampah Resik Timur", "3201234567890003", "Belum", "BRI 0021 4567 8901", "DITOLAK"}
-                });
+                verifBankRows);
         contentArea.getChildren().add(bank);
 
         HBox bar = new HBox(10);
@@ -2375,6 +2863,7 @@ public class DashboardView {
                 // offline demo — tetap update lokal
             }
             sel[5] = "AKTIF";
+            recordAudit("APPROVE", "Approve " + sel[1]);
             bank.refresh();
             CrudDialog.showInfo("Approval", "Akun " + sel[1] + " disetujui dan sekarang aktif.");
         }));
@@ -2390,6 +2879,7 @@ public class DashboardView {
                 // offline demo — tetap update lokal
             }
             sel[5] = "DITOLAK";
+            recordAudit("REJECT", "Tolak " + sel[1]);
             bank.refresh();
             CrudDialog.showInfo("Approval", "Akun " + sel[1] + " ditolak.");
         }));
@@ -2410,11 +2900,7 @@ public class DashboardView {
         contentArea.getChildren().add(pageHeader("Manajemen Bank Sampah", "Status aktif, rating, batas layanan, dan komisi platform."));
         TableView<String[]> table = quickTable(
                 new String[]{"Nama", "Rating", "Batas Layanan/hari", "Komisi", "Status"},
-                new String[][]{
-                        {"Bank Sampah Resik Pusat", "4.8", "20", "5%", "AKTIF"},
-                        {"Bank Sampah Resik Selatan", "4.5", "15", "5%", "AKTIF"},
-                        {"Bank Sampah Resik Timur", "3.9", "10", "7%", "NONAKTIF"}
-                });
+                bankManageRows);
         contentArea.getChildren().add(table);
         HBox bar = new HBox(10);
         bar.getChildren().add(Ui.button("Edit Komisi", "btn-secondary", e -> {
@@ -2431,6 +2917,7 @@ public class DashboardView {
             ).ifPresent(vals -> {
                 sel[3] = vals.get("komisi");
                 sel[2] = vals.get("batas");
+                recordAudit("UPDATE", "Ubah komisi " + sel[0] + " menjadi " + sel[3]);
                 table.refresh();
                 CrudDialog.showInfo("Berhasil", "Komisi dan batas layanan diperbarui.");
             });
@@ -2442,6 +2929,7 @@ public class DashboardView {
                 return;
             }
             sel[4] = "AKTIF".equals(sel[4]) ? "NONAKTIF" : "AKTIF";
+            recordAudit("STATUS", "Ubah status " + sel[0] + " menjadi " + sel[4]);
             table.refresh();
         }));
         contentArea.getChildren().add(bar);
@@ -2449,28 +2937,70 @@ public class DashboardView {
 
     private void showAuditLog() {
         contentArea.getChildren().clear();
-        contentArea.getChildren().add(pageHeader("Audit Log", "Riwayat aksi admin: siapa, kapan, dan apa yang diubah."));
+        contentArea.getChildren().add(pageHeader("Audit Log", "Riwayat aksi admin & transaksi atomik tersimpan di database."));
         TableView<String[]> table = quickTable(
                 new String[]{"Waktu", "Admin", "Aksi", "Detail"},
-                new String[][]{
-                        {"20 Okt 2026 09:12", "Administrator", "APPROVE", "Approve Bank Sampah Resik Pusat"},
-                        {"20 Okt 2026 08:47", "Administrator", "UPDATE", "Ubah harga ORGANIK menjadi Rp 1.000"},
-                        {"19 Okt 2026 16:03", "Administrator", "LOGIN", "Login berhasil dari 192.168.1.10"},
-                        {"19 Okt 2026 15:21", "Administrator", "REJECT", "Tolak Bank Sampah Resik Timur"}
-                });
+                auditLogRows);
         contentArea.getChildren().add(table);
+        if (!AppConfig.DEMO_MODE) {
+            new Thread(() -> {
+                List<Map<String, Object>> logs = ApiService.getAuditLogs();
+                if (!logs.isEmpty()) {
+                    List<String[]> mapped = new ArrayList<>();
+                    for (Map<String, Object> m : logs) {
+                        String waktu = String.valueOf(m.getOrDefault("createdAt", "-"));
+                        if (waktu.length() > 16) waktu = waktu.substring(0, 16).replace("T", " ");
+                        mapped.add(new String[]{
+                                waktu,
+                                String.valueOf(m.getOrDefault("adminNama", "Admin")),
+                                String.valueOf(m.getOrDefault("aksi", "INFO")),
+                                String.valueOf(m.getOrDefault("detail", "-"))
+                        });
+                    }
+                    javafx.application.Platform.runLater(() -> auditLogRows.setAll(mapped));
+                }
+            }, "load-audit-logs").start();
+        }
     }
 
     private void showTimbangan() {
         contentArea.getChildren().clear();
         contentArea.getChildren().add(pageHeader("Input Timbangan", "Konfirmasi hasil timbang dan upload foto bukti."));
+
+        ObservableList<String[]> timbangRows = FXCollections.observableArrayList();
+        for (Penjemputan p : penjemputanData) {
+            String idStr = "#" + String.format("%03d", p.getId());
+            String nama = namaMasyarakat(p);
+            String kat = "CAMPURAN";
+            String est = "-";
+            String act = "-";
+            if (p.getDetailList() != null && !p.getDetailList().isEmpty()) {
+                Penjemputan.DetailPenjemputan d = p.getDetailList().get(0);
+                if (d.getSampah() != null && d.getSampah().getKategori() != null) {
+                    kat = d.getSampah().getKategori();
+                }
+                if (d.getEstimasiBerat() != null) est = d.getEstimasiBerat() + " kg";
+                if (d.getBeratAktual() != null) act = d.getBeratAktual() + " kg";
+            } else if (p.getCatatan() != null) {
+                String c = p.getCatatan().toUpperCase();
+                if (c.contains("ANORGANIK")) kat = "ANORGANIK";
+                else if (c.contains("ORGANIK")) kat = "ORGANIK";
+                else if (c.contains("B3")) kat = "B3";
+                else if (c.contains("RESIDU")) kat = "RESIDU";
+            }
+            timbangRows.add(new String[]{idStr, nama, kat, est, act, p.getStatus() != null ? p.getStatus() : "MENUNGGU", String.valueOf(p.getId())});
+        }
+        if (timbangRows.isEmpty()) {
+            timbangRows.addAll(
+                    new String[]{"#004", "Rina Marlina", "ORGANIK", "2 kg", "2.4 kg", "SELESAI", "4"},
+                    new String[]{"#005", "Dewi Anggraini", "ANORGANIK", "3 kg", "2.8 kg", "DIPROSES", "5"},
+                    new String[]{"#006", "Andi Saputra", "B3", "1 kg", "-", "MENUNGGU", "6"}
+            );
+        }
+
         TableView<String[]> table = quickTable(
                 new String[]{"ID", "Nama Masyarakat", "Kategori", "Estimasi", "Hasil Timbang", "Status"},
-                new String[][]{
-                        {"#004", "Rina Marlina", "ORGANIK", "2 kg", "2,4 kg", "SELESAI"},
-                        {"#005", "Dewi Anggraini", "ANORGANIK", "3 kg", "2,8 kg", "DIPROSES"},
-                        {"#006", "Andi Saputra", "B3", "1 kg", "-", "MENUNGGU"}
-                });
+                timbangRows);
         contentArea.getChildren().add(table);
         HBox bar = new HBox(10);
         bar.getChildren().add(Ui.button("Input Hasil", "btn-primary", e -> {
@@ -2479,19 +3009,67 @@ public class DashboardView {
                 CrudDialog.showInfo("Info", "Pilih data penjemputan terlebih dahulu.");
                 return;
             }
-            CrudDialog.showForm("Input Hasil Timbangan", "Simpan",
+            String initWeight = "-".equals(sel[4]) ? "" : sel[4].replace(" kg", "").replace(",", ".");
+            CrudDialog.showForm("Input Hasil Timbangan — " + sel[0], "Simpan",
                     List.of(
-                            new CrudDialog.FormField("hasil", "Hasil Timbang (kg)", "-".equals(sel[4]) ? "" : sel[4]),
-                            new CrudDialog.FormField("foto", "Foto Bukti", "Pilih file foto bukti timbangan...")
+                            new CrudDialog.FormField("hasil", "Hasil Timbang (kg)", initWeight.isEmpty() ? "2.5" : initWeight),
+                            new CrudDialog.FormField("foto", "Catatan / Bukti Timbang", "Terverifikasi timbangan digital")
                     ), null
             ).ifPresent(vals -> {
-                sel[4] = vals.get("hasil");
+                String rawWeight = vals.getOrDefault("hasil", "0").replace("kg", "").replace(",", ".").trim();
+                BigDecimal beratVal;
+                try {
+                    beratVal = new BigDecimal(rawWeight);
+                } catch (Exception ex) {
+                    CrudDialog.showInfo("Error", "Masukkan angka berat timbangan yang valid.");
+                    return;
+                }
+                sel[4] = beratVal + " kg";
                 sel[5] = "SELESAI";
                 table.refresh();
-                CrudDialog.showInfo("Berhasil", "Timbangan tersimpan dan saldo masyarakat bertambah.");
+                long pid = 0L;
+                try {
+                    pid = Long.parseLong(sel.length > 6 ? sel[6] : sel[0].replace("#", ""));
+                } catch (Exception ignored) {
+                }
+                final long targetPid = pid;
+                for (Penjemputan p : penjemputanData) {
+                    if (p.getId() != null && p.getId() == targetPid) {
+                        p.setStatus("SELESAI");
+                        if (!AppConfig.DEMO_MODE) {
+                            new Thread(() -> {
+                                try {
+                                    if (p.getDetailList() != null && !p.getDetailList().isEmpty() && p.getDetailList().get(0).getId() != null) {
+                                        List<Map<String, Object>> details = new ArrayList<>();
+                                        for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
+                                            if (d.getId() != null) {
+                                                details.add(Map.of("detailId", d.getId(), "beratAktual", beratVal));
+                                            }
+                                        }
+                                        if (!details.isEmpty()) {
+                                            ApiService.timbangSampah(Map.of("penjemputanId", p.getId(), "details", details));
+                                        } else {
+                                            ApiService.updatePenjemputanStatus(p.getId(), "SELESAI");
+                                        }
+                                    } else {
+                                        ApiService.updatePenjemputanStatus(p.getId(), "SELESAI");
+                                    }
+                                    List<Penjemputan> refreshed = ApiService.getPenjemputan();
+                                    javafx.application.Platform.runLater(() -> {
+                                        if (!refreshed.isEmpty()) penjemputanData.setAll(refreshed);
+                                    });
+                                } catch (Exception ignored) {
+                                }
+                            }, "timbang-sampah").start();
+                        }
+                        break;
+                    }
+                }
+                recordAudit("TIMBANG", "Input hasil timbang " + sel[0] + " = " + sel[4]);
+                CrudDialog.showInfo("Berhasil", "Timbangan tersimpan (" + sel[4] + ") dan saldo masyarakat bertambah.");
             });
         }));
-        bar.getChildren().add(Ui.button("Upload Foto Bukti", "btn-secondary", e -> CrudDialog.showInfo("Info", "Pilih file foto bukti timbangan.")));
+        bar.getChildren().add(Ui.button("Upload Foto Bukti", "btn-secondary", e -> pilihFileGambar("Upload Foto Bukti Timbangan")));
         contentArea.getChildren().add(bar);
     }
 
@@ -2528,12 +3106,14 @@ public class DashboardView {
     }
 
     private static final class EdukasiArticle {
+        final Long id;
         final String title;
         final String category;
         final String image;
         final String content;
 
-        EdukasiArticle(String title, String category, String image, String content) {
+        EdukasiArticle(Long id, String title, String category, String image, String content) {
+            this.id = id;
             this.title = title;
             this.category = category;
             this.image = image;
