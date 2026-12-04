@@ -6,6 +6,7 @@
 <title>Resik — Obsidian UI Atomic Console</title>
 <style>
   :root {
+    color-scheme: dark;
     --canvas-top: #0C0C0E;
     --canvas-bottom: #09090B;
     --surface-1: #141416;
@@ -46,6 +47,7 @@
   }
 
   body.light {
+    color-scheme: light;
     --canvas-top: #FAFAFA;
     --canvas-bottom: #F4F4F5;
     --surface-1: #FFFFFF;
@@ -806,7 +808,9 @@ const INITIAL_STATE = () => ({
   dompetMode: 'Masyarakat',
   leaderboardPeriod: 'Bulanan',
   laporanBank: 'Semua Bank Sampah',
-  laporanDate: '2026-10-20',
+  laporanTglMulai: '2026-10-18',
+  laporanTglAkhir: '2026-10-22',
+  laporanFilterAktif: true,
   pickupSearch: '',
   selectedPickupId: null,
   selectedSampahId: null,
@@ -1630,36 +1634,81 @@ function viewLeaderboard() {
     </div>`;
 }
 
+function getLaporanFiltered() {
+  const banks = ['Resik Pusat', 'Resik Selatan', 'Resik Timur', 'Resik Barat'];
+  return state.penjemputan.filter(p => {
+    if (state.laporanBank !== 'Semua Bank Sampah' && banks[(p.id - 1) % banks.length] !== state.laporanBank) return false;
+    if (state.laporanFilterAktif && state.laporanTglMulai && state.laporanTglAkhir) {
+      if (!p.tanggal || p.tanggal < state.laporanTglMulai || p.tanggal > state.laporanTglAkhir) return false;
+    }
+    return true;
+  });
+}
+
+function applyLaporanFilter() {
+  const mulai = document.getElementById('txtTglMulai')?.value;
+  const akhir = document.getElementById('txtTglAkhir')?.value;
+  if (!mulai || !akhir) return showToast('Tanggal mulai dan tanggal akhir wajib diisi');
+  if (mulai > akhir) return showToast(`Validasi gagal: ${mulai} lebih besar dari ${akhir}`);
+  state.laporanTglMulai = mulai;
+  state.laporanTglAkhir = akhir;
+  state.laporanFilterAktif = true;
+  renderPage();
+  showToast(`Filter diterapkan: ${mulai} s.d. ${akhir}`);
+}
+
+function resetLaporanSemua() {
+  state.laporanFilterAktif = false;
+  renderPage();
+  showToast('Menampilkan semua data transaksi');
+}
+
 function viewLaporanHarian() {
-  const dayItems = state.penjemputan.filter(p => p.tanggal === state.laporanDate);
-  const selesai = dayItems.filter(p => p.status === 'SELESAI');
+  const items = getLaporanFiltered();
+  const selesai = items.filter(p => p.status === 'SELESAI');
   const totalPay = selesai.reduce((acc, p) => acc + (p.totalHarga || 0), 0);
   const totalKg = selesai.reduce((acc, p) => acc + (p.detail || []).reduce((s, d) => s + (d.aktual || 0), 0), 0);
   const cats = { ORGANIK: 0, ANORGANIK: 0, B3: 0, RESIDU: 0 };
-  dayItems.forEach(p => { if (cats[p.kategori] !== undefined) cats[p.kategori]++; });
+  items.forEach(p => { if (cats[p.kategori] !== undefined) cats[p.kategori]++; });
   const maxC = Math.max(1, ...Object.values(cats));
+  const periodeText = state.laporanFilterAktif
+    ? `Periode: ${state.laporanTglMulai} s.d. ${state.laporanTglAkhir}`
+    : `Periode: Semua Data (${items.length} transaksi)`;
 
   return `
-    <div class="page-header"><div class="page-title">Laporan Harian</div><div class="page-sub">Statistik setoran dan pembayaran per hari.</div></div>
-    <div class="bar">
-      <select class="select" style="max-width:240px;" onchange="state.laporanBank=this.value; renderPage();">
-        ${['Semua Bank Sampah','Resik Pusat','Resik Selatan','Resik Timur'].map(b => `<option ${state.laporanBank===b?'selected':''}>${b}</option>`).join('')}
-      </select>
-      <input type="date" class="input" style="max-width:180px;" value="${state.laporanDate}" onchange="state.laporanDate=this.value; renderPage();">
-      <button class="btn btn-primary" onclick="exportLaporanCsv()">Export CSV</button>
+    <div class="page-header"><div class="page-title">Laporan Periode & Ekspor</div><div class="page-sub">Filter rentang tanggal, ringkasan agregasi periode, serta ekspor CSV dan PDF (OpenPDF 1.3.30).</div></div>
+    <div class="card" style="gap:10px;">
+      <div class="bar">
+        <select class="select" style="max-width:210px;" onchange="state.laporanBank=this.value; renderPage();">
+          ${['Semua Bank Sampah','Resik Pusat','Resik Selatan','Resik Timur','Resik Barat'].map(b => `<option ${state.laporanBank===b?'selected':''}>${b}</option>`).join('')}
+        </select>
+        <span style="font-size:12px;font-weight:700;color:var(--muted);">Mulai:</span>
+        <input type="date" id="txtTglMulai" class="input" style="max-width:155px;" value="${state.laporanTglMulai}">
+        <span style="font-size:12px;font-weight:700;color:var(--muted);">Akhir:</span>
+        <input type="date" id="txtTglAkhir" class="input" style="max-width:155px;" value="${state.laporanTglAkhir}">
+        <button class="btn btn-primary" onclick="applyLaporanFilter()">Filter</button>
+        <button class="btn btn-secondary" onclick="resetLaporanSemua()">Semua</button>
+      </div>
+      <div class="bar" style="justify-content:space-between;">
+        <span class="badge b-accent">${periodeText}</span>
+        <div class="bar">
+          <button class="btn btn-secondary" onclick="exportLaporanCsv()">Ekspor CSV</button>
+          <button class="btn btn-primary" onclick="exportLaporanPdf()">Ekspor PDF</button>
+        </div>
+      </div>
     </div>
-    <div class="card" style="gap:6px;">
-      <div style="font-size:14px;font-weight:600;">Setoran Selesai: ${selesai.length}</div>
-      <div style="font-size:14px;font-weight:600;color:var(--accent);">Total Pembayaran: ${rp(totalPay)}</div>
-      <div style="font-size:14px;font-weight:600;color:var(--warning);">Total Sampah: ${totalKg.toFixed(1)} kg</div>
-      <div style="font-size:14px;font-weight:600;color:var(--success);">Estimasi CO2 Reduction: ${(totalKg*2).toFixed(1)} kg</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-head"><div class="stat-chip">${iconSvg('riwayat',16)}</div><span class="stat-label">Transaksi / Selesai</span></div><div class="stat-val">${items.length} / ${selesai.length}</div><div class="stat-hint">${state.laporanFilterAktif?'dalam periode terpilih':'seluruh data'}</div></div>
+      <div class="stat-card"><div class="stat-head"><div class="stat-chip">${iconSvg('wallet',16)}</div><span class="stat-label">Total Pembayaran</span></div><div class="stat-val" style="font-size:21px;">${rp(totalPay)}</div><div class="stat-hint">setoran selesai terbayar</div></div>
+      <div class="stat-card"><div class="stat-head"><div class="stat-chip">${iconSvg('timbang',16)}</div><span class="stat-label">Total Sampah</span></div><div class="stat-val">${totalKg.toFixed(1)} kg</div><div class="stat-hint">berat aktual ditimbang</div></div>
+      <div class="stat-card"><div class="stat-head"><div class="stat-chip">${iconSvg('sampah',16)}</div><span class="stat-label">Reduksi CO2</span></div><div class="stat-val">${(totalKg*2).toFixed(1)} kg</div><div class="stat-hint">estimasi dampak lingkungan</div></div>
     </div>
     <div class="two-col">
       <div class="table-wrap">
         <table>
-          <thead><tr><th>ID</th><th>Alamat</th><th>Status</th><th>Total</th></tr></thead>
+          <thead><tr><th>ID</th><th>Tanggal</th><th>Alamat</th><th>Status</th><th>Total</th></tr></thead>
           <tbody>
-            ${dayItems.length ? dayItems.map(p => `<tr><td>#${p.id}</td><td>${p.alamat}</td><td>${p.status}</td><td>${p.totalHarga?rp(p.totalHarga):'-'}</td></tr>`).join('') : `<tr><td colspan="4" style="text-align:center;color:var(--subtle);padding:20px;">Belum ada data setoran untuk tanggal ini.</td></tr>`}
+            ${items.length ? items.map(p => `<tr><td style="white-space:nowrap;">#${String(p.id).padStart(3,'0')}</td><td style="white-space:nowrap;">${p.tanggal}</td><td>${p.alamat}</td><td><span class="badge ${statusBadgeClass(p.status)}">${p.status}</span></td><td style="white-space:nowrap;">${p.totalHarga?rp(p.totalHarga):'-'}</td></tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--subtle);padding:20px;">Belum ada data transaksi pada periode ini.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1957,16 +2006,68 @@ function saveProfile() {
 }
 
 function exportLaporanCsv() {
-  const rows = [['Tanggal,ID,Alamat,Status,Total']];
-  state.penjemputan.filter(p => p.tanggal === state.laporanDate).forEach(p => {
-    rows.push([`${p.tanggal},#${p.id},"${p.alamat.replace(/"/g,'""')}",${p.status},Rp ${p.totalHarga||0}`]);
+  const items = getLaporanFiltered();
+  const selesai = items.filter(p => p.status === 'SELESAI');
+  const totalPay = selesai.reduce((acc, p) => acc + (p.totalHarga || 0), 0);
+  const totalKg = selesai.reduce((acc, p) => acc + (p.detail || []).reduce((s, d) => s + (d.aktual || 0), 0), 0);
+  const periode = state.laporanFilterAktif ? `${state.laporanTglMulai}_sd_${state.laporanTglAkhir}` : 'Semua-Periode';
+
+  const rows = [
+    'LAPORAN TRANSAKSI BANK SAMPAH DIGITAL RESIK',
+    `Periode,"${periode.replace('_sd_', ' s.d. ')}"`,
+    `Unit Bank Sampah,"${state.laporanBank}"`,
+    '',
+    'Tanggal,ID,Nama Masyarakat,Alamat,Status,Total Pembayaran (Rp)'
+  ];
+  items.forEach(p => {
+    rows.push(`${p.tanggal},#${String(p.id).padStart(3,'0')},"${p.userNama}","${p.alamat.replace(/"/g,'""')}",${p.status},${p.totalHarga||0}`);
   });
-  const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  rows.push('', 'RINGKASAN PERIODE', `Total Transaksi,${items.length}`, `Setoran Selesai,${selesai.length}`, `Total Pembayaran (Rp),${totalPay}`, `Total Sampah (kg),${totalKg.toFixed(1)}`, `Estimasi CO2 Reduction (kg),${(totalKg*2).toFixed(1)}`);
+
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `Laporan-Resik-${state.laporanDate}.csv`;
+  a.download = `Laporan-Resik-${periode}.csv`;
   a.click();
-  showToast(`Export CSV Laporan-Resik-${state.laporanDate}.csv`);
+  addAudit('EXPORT_CSV', `Ekspor CSV (${periode.replace('_sd_', ' s.d. ')})`);
+  showToast(`Ekspor CSV Laporan-Resik-${periode}.csv`);
+}
+
+function exportLaporanPdf() {
+  const items = getLaporanFiltered();
+  const selesai = items.filter(p => p.status === 'SELESAI');
+  const totalPay = selesai.reduce((acc, p) => acc + (p.totalHarga || 0), 0);
+  const totalKg = selesai.reduce((acc, p) => acc + (p.detail || []).reduce((s, d) => s + (d.aktual || 0), 0), 0);
+  const periode = state.laporanFilterAktif ? `${state.laporanTglMulai} s.d. ${state.laporanTglAkhir}` : 'Semua Periode';
+
+  const w = window.open('', '_blank', 'width=900,height=700');
+  if (!w) return showToast('Izinkan pop-up browser untuk cetak/simpan PDF');
+  w.document.write(`<!DOCTYPE html><html><head><title>Laporan Resik (${periode})</title><style>
+    body{font-family:-apple-system,Segoe UI,Arial,sans-serif;padding:28px;color:#111;}
+    h1{font-size:18px;margin:0 0 4px;} .meta{font-size:12px;color:#555;margin-bottom:16px;}
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+    .kpi{border:1px solid #ddd;border-radius:8px;padding:10px;background:#f8f9fb;}
+    .kpi small{display:block;font-size:10px;color:#666;font-weight:700;} .kpi strong{font-size:15px;}
+    table{width:100%;border-collapse:collapse;font-size:12px;} th{background:#141416;color:#fff;text-align:left;padding:7px;}
+    td{padding:6px 7px;border-bottom:1px solid #e5e7eb;} tr:nth-child(even) td{background:#f9fafb;}
+  </style></head><body>
+    <h1>LAPORAN TRANSAKSI RESIK — BANK SAMPAH DIGITAL</h1>
+    <div class="meta">Periode: ${periode} | Unit: ${state.laporanBank}</div>
+    <div class="kpis">
+      <div class="kpi"><small>TOTAL / SELESAI</small><strong>${items.length} / ${selesai.length}</strong></div>
+      <div class="kpi"><small>TOTAL PEMBAYARAN</small><strong>${rp(totalPay)}</strong></div>
+      <div class="kpi"><small>TOTAL SAMPAH</small><strong>${totalKg.toFixed(1)} kg</strong></div>
+      <div class="kpi"><small>REDUKSI CO2</small><strong>${(totalKg*2).toFixed(1)} kg</strong></div>
+    </div>
+    <table><thead><tr><th>ID</th><th>Tanggal</th><th>Masyarakat</th><th>Alamat</th><th>Status</th><th>Pembayaran</th></tr></thead><tbody>
+      ${items.map(p => `<tr><td>#${String(p.id).padStart(3,'0')}</td><td>${p.tanggal}</td><td>${p.userNama}</td><td>${p.alamat}</td><td>${p.status}</td><td>${p.totalHarga?rp(p.totalHarga):'-'}</td></tr>`).join('')}
+    </tbody></table>
+  </body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+  addAudit('EXPORT_PDF', `Ekspor PDF (${periode})`);
+  showToast(`Siap simpan PDF (${periode})`);
 }
 
 function updateUnreadBadge() {
@@ -2038,6 +2139,8 @@ function sendMainChat() {
   inp.value = ''; sendChatText(txt);
 }
 
+const __urlPage = new URLSearchParams(window.location.search).get('page');
+if (__urlPage) state.activePage = __urlPage;
 renderShell();
 </script>
 </body>
