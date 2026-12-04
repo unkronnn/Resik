@@ -1,5 +1,6 @@
 package com.resik.api.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,10 +18,12 @@ public class Penjemputan {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "petugas_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User petugas;
 
     @Column(name = "tanggal_jemput", nullable = false)
@@ -48,6 +51,7 @@ public class Penjemputan {
     private List<DetailPenjemputan> detailList = new ArrayList<>();
 
     @OneToOne(mappedBy = "penjemputan", cascade = CascadeType.ALL)
+    @JsonIgnoreProperties({"penjemputan", "hibernateLazyInitializer", "handler"})
     private Transaksi transaksi;
 
     @Column(name = "created_at")
