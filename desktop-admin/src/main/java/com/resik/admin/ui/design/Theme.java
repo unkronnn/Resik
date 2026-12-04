@@ -6,77 +6,78 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
 /**
- * Design tokens for the Resik desktop admin application.
+ * Design tokens for the Resik desktop admin application — Obsidian UI Atomic.
  *
- * <p>The palette follows a green "liquid glass" direction: a soft mint-to-sage canvas,
- * layered translucent white surfaces, luminous hairline edges and a deep green accent.
- * Text colours stay fully opaque so readability never depends on the translucency of the
- * surface below.</p>
+ * <p>Layered obsidian depth (#0C0C0E -> #141416 -> #1C1C1F -> #242428) separated by
+ * crisp 1px hairlines, cobalt #006FEE primary CTAs, neutral secondary controls, and
+ * #17C964 emerald operational status indicators.</p>
  */
 public final class Theme {
 
-    /* ---------- canvas ---------- */
-    public static final String CANVAS_TOP = "#F4FAF6";
-    public static final String CANVAS_BOTTOM = "#DCEFE3";
+    /* ---------- canvas (Obsidian Layered Depth) ---------- */
+    public static final String CANVAS_TOP = "#0C0C0E";
+    public static final String CANVAS_BOTTOM = "#09090B";
 
-    /* ---------- glass surfaces ---------- */
-    public static final String GLASS = "rgba(255,255,255,0.84)";
-    public static final String GLASS_CARD = "rgba(255,255,255,0.93)";
-    public static final String GLASS_SOLID = "rgba(255,255,255,0.97)";
-    public static final String GLASS_TABLE = "rgba(255,255,255,0.90)";
-    public static final String GLASS_OUTLINE = "rgba(255,255,255,0.96)";
+    /* ---------- surfaces ---------- */
+    public static final String GLASS = "#141416";
+    public static final String GLASS_CARD = "#141416";
+    public static final String GLASS_SOLID = "#1C1C1F";
+    public static final String GLASS_TABLE = "#141416";
+    public static final String GLASS_OUTLINE = "rgba(255,255,255,0.08)";
+    public static final String INPUT_WELL = "#1F1F22";
+    public static final String SURFACE_HOVER = "#242428";
 
     /* ---------- lines ---------- */
-    public static final String BORDER = "rgba(20,60,40,0.12)";
-    public static final String BORDER_STRONG = "rgba(20,60,40,0.20)";
+    public static final String BORDER = "rgba(255,255,255,0.06)";
+    public static final String BORDER_STRONG = "rgba(255,255,255,0.10)";
 
     /* ---------- text ---------- */
-    public static final String TEXT = "#142B21";
-    public static final String TEXT_MUTED = "#5F7A6E";
-    public static final String TEXT_SUBTLE = "#8AA697";
+    public static final String TEXT = "#FFFFFF";
+    public static final String TEXT_MUTED = "#8D8D8D";
+    public static final String TEXT_SUBTLE = "#6B6B70";
     public static final String TEXT_ON_ACCENT = "#FFFFFF";
 
-    /* ---------- accent ---------- */
-    public static final String ACCENT = "#1A5D3A";
-    public static final String ACCENT_DEEP = "#0D4E2C";
-    public static final String ACCENT_LIGHT = "#2D7A4F";
-    public static final String ACCENT_SOFT = "#E8F5EE";
-    public static final String ACCENT_BORDER = "#C7E3D3";
+    /* ---------- accent (Cobalt primary CTA + Emerald operational signal) ---------- */
+    public static final String ACCENT = "#006FEE";
+    public static final String ACCENT_DEEP = "#005BC4";
+    public static final String ACCENT_LIGHT = "#338EF7";
+    public static final String ACCENT_SOFT = "rgba(0,111,238,0.14)";
+    public static final String ACCENT_BORDER = "rgba(0,111,238,0.34)";
 
     /* ---------- status ---------- */
-    public static final String SUCCESS = "#059669";
-    public static final String SUCCESS_SOFT = "#E7F7F0";
-    public static final String SUCCESS_BORDER = "#A7E8C9";
+    public static final String SUCCESS = "#17C964";
+    public static final String SUCCESS_SOFT = "rgba(23,201,100,0.14)";
+    public static final String SUCCESS_BORDER = "rgba(23,201,100,0.30)";
 
-    public static final String WARNING = "#D97706";
-    public static final String WARNING_SOFT = "#FFF7E8";
-    public static final String WARNING_BORDER = "#F8DFA8";
+    public static final String WARNING = "#F59E0B";
+    public static final String WARNING_SOFT = "rgba(245,158,11,0.14)";
+    public static final String WARNING_BORDER = "rgba(245,158,11,0.30)";
 
-    public static final String DANGER = "#DC2626";
-    public static final String DANGER_SOFT = "#FEF1F1";
-    public static final String DANGER_BORDER = "#F5C6C6";
+    public static final String DANGER = "#F31260";
+    public static final String DANGER_SOFT = "rgba(243,18,96,0.14)";
+    public static final String DANGER_BORDER = "rgba(243,18,96,0.32)";
 
-    public static final String INFO = "#2563EB";
-    public static final String INFO_SOFT = "#EDF4FE";
-    public static final String INFO_BORDER = "#C5D9F8";
+    public static final String INFO = "#3B82F6";
+    public static final String INFO_SOFT = "rgba(59,130,246,0.14)";
+    public static final String INFO_BORDER = "rgba(59,130,246,0.32)";
 
-    public static final String VIOLET = "#6D28D9";
-    public static final String VIOLET_SOFT = "#F3E8FF";
-    public static final String VIOLET_BORDER = "#DDD0F5";
+    public static final String VIOLET = "#A78BFA";
+    public static final String VIOLET_SOFT = "rgba(139,92,246,0.14)";
+    public static final String VIOLET_BORDER = "rgba(139,92,246,0.32)";
 
-    public static final String NEUTRAL = "#64748B";
-    public static final String NEUTRAL_SOFT = "#F1F5F9";
-    public static final String NEUTRAL_BORDER = "#E2E8F0";
+    public static final String NEUTRAL = "#A1A1AA";
+    public static final String NEUTRAL_SOFT = "rgba(255,255,255,0.06)";
+    public static final String NEUTRAL_BORDER = "rgba(255,255,255,0.10)";
 
     /* ---------- accents used by summary icon chips ---------- */
-    public static final Color TINT_GREEN = Color.web("#059669");
-    public static final Color TINT_SKY = Color.web("#0284C7");
-    public static final Color TINT_TEAL = Color.web("#0D9488");
-    public static final Color TINT_VIOLET = Color.web("#7C3AED");
-    public static final Color TINT_AMBER = Color.web("#D97706");
-    public static final Color TINT_ROSE = Color.web("#E11D48");
-    public static final Color TINT_BLUE = Color.web("#3B82F6");
-    public static final Color TINT_SLATE = Color.web("#64748B");
+    public static final Color TINT_GREEN = Color.web("#17C964");
+    public static final Color TINT_SKY = Color.web("#06B6D4");
+    public static final Color TINT_TEAL = Color.web("#10B981");
+    public static final Color TINT_VIOLET = Color.web("#8B5CF6");
+    public static final Color TINT_AMBER = Color.web("#F59E0B");
+    public static final Color TINT_ROSE = Color.web("#F31260");
+    public static final Color TINT_BLUE = Color.web("#006FEE");
+    public static final Color TINT_SLATE = Color.web("#8D8D8D");
 
     /* ---------- typography ---------- */
     public static final String FAMILY = "SF Pro Display";
@@ -98,20 +99,18 @@ public final class Theme {
     }
 
     /* ---------- shape ---------- */
-    public static final int RADIUS = 20;
-    public static final int RADIUS_SM = 12;
-    public static final int RADIUS_LG = 24;
+    public static final int RADIUS = 24;
+    public static final int RADIUS_SM = 14;
+    public static final int RADIUS_LG = 28;
     public static final int CONTROL_HEIGHT = 40;
     public static final int SIDEBAR_WIDTH = 244;
 
     private Theme() { }
 
-    /** Returns a copy of the colour with a different alpha channel. */
     public static Color alpha(Color color, double alpha) {
         return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
 
-    /** Formats a JavaFX colour as {@code rgba(r,g,b,a)} for CSS. */
     public static String rgba(Color color, double alpha) {
         int r = (int) Math.round(color.getRed() * 255);
         int g = (int) Math.round(color.getGreen() * 255);
@@ -119,7 +118,6 @@ public final class Theme {
         return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.2f)", r, g, b, alpha);
     }
 
-    /** Returns the solid hex representation of a JavaFX colour. */
     public static String hex(Color color) {
         int r = (int) Math.round(color.getRed() * 255);
         int g = (int) Math.round(color.getGreen() * 255);
@@ -127,12 +125,11 @@ public final class Theme {
         return String.format(Locale.ROOT, "#%02X%02X%02X", r, g, b);
     }
 
-    /** Resolves a status keyword to readable colours for a badge. */
     public static StatusStyle statusOf(String status) {
         if (status == null) return neutral();
         String value = status.toUpperCase(Locale.ROOT);
         return switch (value) {
-            case "SELESAI", "BERHASIL", "ACTIVE", "APPROVED", "SUKSES" ->
+            case "SELESAI", "BERHASIL", "ACTIVE", "AKTIF", "APPROVED", "SUKSES" ->
                     new StatusStyle(SUCCESS, SUCCESS_SOFT, SUCCESS_BORDER);
             case "MENUNGGU", "PENDING", "BELUM", "MENUNGGU KONFIRMASI" ->
                     new StatusStyle(WARNING, WARNING_SOFT, WARNING_BORDER);
@@ -140,7 +137,7 @@ public final class Theme {
                     new StatusStyle(INFO, INFO_SOFT, INFO_BORDER);
             case "DIPROSES" ->
                     new StatusStyle(VIOLET, VIOLET_SOFT, VIOLET_BORDER);
-            case "DIBATALKAN", "REJECTED", "GAGAL", "EXPIRED", "DITOLAK" ->
+            case "DIBATALKAN", "REJECTED", "GAGAL", "EXPIRED", "DITOLAK", "NONAKTIF" ->
                     new StatusStyle(DANGER, DANGER_SOFT, DANGER_BORDER);
             default -> neutral();
         };

@@ -10,8 +10,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 
 /**
- * A frosted summary tile with a caption, a large value and a quiet hint. A small tinted icon
- * chip carries the semantic colour of the metric.
+ * Obsidian squircle bento KPI card with subtle hairline border and tabular metric readout.
  */
 public final class StatCard extends VBox {
 
@@ -30,27 +29,27 @@ public final class StatCard extends VBox {
         HBox head = new HBox(10);
         head.setAlignment(Pos.CENTER_LEFT);
 
-        StackPane chip = new StackPane(icon.node(16, Color.web(Theme.TEXT_MUTED)));
-        chip.setMinSize(36, 36);
-        chip.setPrefSize(36, 36);
-        chip.setMaxSize(36, 36);
-        chip.setStyle("-fx-background-color: #F0F2F0;"
+        StackPane chip = new StackPane(icon.node(16, tint));
+        chip.setMinSize(34, 34);
+        chip.setPrefSize(34, 34);
+        chip.setMaxSize(34, 34);
+        chip.setStyle("-fx-background-color: " + Theme.rgba(tint, 0.14) + ";"
                 + " -fx-background-radius: 10;"
-                + " -fx-border-color: #E5E7EB;"
+                + " -fx-border-color: " + Theme.rgba(tint, 0.28) + ";"
                 + " -fx-border-width: 1;"
                 + " -fx-border-radius: 10;");
 
         Label captionLabel = Ui.muted(caption);
-        captionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+        captionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
         Region spacer = new Region();
         HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
-        head.getChildren().addAll(chip, captionLabel);
+        head.getChildren().addAll(chip, captionLabel, spacer);
 
         value = new Label(initialValue == null ? "—" : initialValue);
-        value.setStyle("-fx-font-size: 28px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT + ";");
+        value.setStyle("-fx-font-size: 28px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
 
         hint = Ui.subtle("");
-        hint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
+        hint.setStyle("-fx-font-size: 11.5px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
         hint.setVisible(false);
         hint.setManaged(false);
 

@@ -15,14 +15,15 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 
-/** Floating glass navigation with grouped entries, line icons and a single active marker. */
+/** Obsidian workspace rail with borderless brand hero, neutral pills, and #17C964 active dot. */
 public final class Sidebar extends VBox {
 
-    private final VBox items = new VBox(2);
+    private final VBox items = new VBox(3);
     private final Map<String, NavItem> entries = new LinkedHashMap<>();
     private final Label statusText = new Label();
-    private final Label statusDot = new Label("●");
+    private final Circle statusDot = new Circle(3.5, Color.web(Theme.SUCCESS));
     private String activeId;
 
     public Sidebar() {
@@ -50,11 +51,14 @@ public final class Sidebar extends VBox {
         brand.setPadding(new Insets(2, 8, 14, 8));
 
         StackPane logoPane = new StackPane();
-        logoPane.setMinSize(40, 40);
-        logoPane.setPrefSize(40, 40);
-        logoPane.setMaxSize(40, 40);
-        logoPane.setStyle("-fx-background-color: linear-gradient(to bottom right, "
-                + Theme.ACCENT_LIGHT + ", " + Theme.ACCENT_DEEP + "); -fx-background-radius: 14;");
+        logoPane.setMinSize(44, 44);
+        logoPane.setPrefSize(44, 44);
+        logoPane.setMaxSize(44, 44);
+        logoPane.setStyle("-fx-background-color: #1C1C1F;"
+                + " -fx-background-radius: 14;"
+                + " -fx-border-color: rgba(255,255,255,0.08);"
+                + " -fx-border-width: 1;"
+                + " -fx-border-radius: 14;");
         var logoStream = getClass().getResourceAsStream("/resik-logo.png");
         if (logoStream != null) {
             ImageView logo = new ImageView(new Image(logoStream));
@@ -65,14 +69,14 @@ public final class Sidebar extends VBox {
         } else {
             Label fallback = new Label("R");
             fallback.setFont(Theme.fontBold(18));
-            fallback.setTextFill(Color.WHITE);
+            fallback.setTextFill(Color.web(Theme.SUCCESS));
             logoPane.getChildren().add(fallback);
         }
 
-        VBox text = new VBox(1);
+        VBox text = new VBox(2);
         Label title = new Label("Resik");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT + ";");
-        Label caption = new Label("Bank Sampah Digital");
+        title.setStyle("-fx-font-size: 17px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
+        Label caption = new Label("Obsidian Console");
         caption.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
         text.getChildren().addAll(title, caption);
 
@@ -83,23 +87,22 @@ public final class Sidebar extends VBox {
     private HBox footer() {
         HBox chip = new HBox(8);
         chip.setAlignment(Pos.CENTER_LEFT);
-        chip.setPadding(new Insets(9, 12, 9, 12));
-        chip.setStyle("-fx-background-color: " + Theme.ACCENT_SOFT + ";"
-                + " -fx-background-radius: 12;"
-                + " -fx-border-color: " + Theme.ACCENT_BORDER + ";"
+        chip.setPadding(new Insets(9, 14, 9, 14));
+        chip.setStyle("-fx-background-color: #1C1C1F;"
+                + " -fx-background-radius: 999;"
+                + " -fx-border-color: rgba(255,255,255,0.06);"
                 + " -fx-border-width: 1;"
-                + " -fx-border-radius: 12;");
+                + " -fx-border-radius: 999;");
 
-        statusDot.setStyle("-fx-font-size: 9px; -fx-text-fill: " + Theme.SUCCESS + ";");
-        statusText.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+        statusText.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
         chip.getChildren().addAll(statusDot, statusText);
         HBox wrapper = new HBox(chip);
+        HBox.setHgrow(chip, Priority.ALWAYS);
         wrapper.setPadding(new Insets(6, 4, 0, 4));
         return wrapper;
     }
 
-    /** Adds a small uppercase group label with a hairline divider. */
     public void addSection(String title) {
         Label label = new Label(title.toUpperCase(Locale.ROOT));
         label.getStyleClass().add("nav-section");
@@ -107,10 +110,12 @@ public final class Sidebar extends VBox {
         items.getChildren().add(label);
     }
 
-    /** Adds a navigation entry that calls {@code onSelect} when clicked. */
     public void addItem(String id, String label, Icon icon, Runnable onSelect) {
         NavItem item = new NavItem(label, icon);
-        item.setOnMouseClicked(event -> onSelect.run());
+        item.setOnMouseClicked(event -> {
+            select(id);
+            onSelect.run();
+        });
         entries.put(id, item);
         items.getChildren().add(item);
     }
@@ -124,50 +129,39 @@ public final class Sidebar extends VBox {
 
     public void setStatus(String text, boolean online) {
         statusText.setText(text);
-        statusDot.setStyle("-fx-font-size: 9px; -fx-text-fill: "
-                + (online ? Theme.SUCCESS : Theme.WARNING) + ";");
+        statusDot.setFill(Color.web(online ? Theme.SUCCESS : Theme.WARNING));
     }
 
-    /** A navigation entry that paints its own active state. */
     private static final class NavItem extends HBox {
 
-        private final Region marker = new Region();
         private final Node iconNode;
         private final Label label;
+        private final Circle activeDot = new Circle(3, Color.web(Theme.SUCCESS));
 
         NavItem(String text, Icon icon) {
             super(10);
             setAlignment(Pos.CENTER_LEFT);
-            setPadding(new Insets(9, 12, 9, 12));
+            setPadding(new Insets(9, 14, 9, 14));
             getStyleClass().add("nav-item");
             setMaxWidth(Double.MAX_VALUE);
 
-            marker.setMinWidth(3);
-            marker.setPrefWidth(3);
-            marker.setMaxWidth(3);
-            marker.setMinHeight(18);
-            marker.setPrefHeight(18);
-            marker.setMaxHeight(18);
-            marker.setStyle("-fx-background-color: " + Theme.ACCENT + "; -fx-background-radius: 4;");
-            marker.setOpacity(0);
-
-            iconNode = icon.node(18);
+            iconNode = icon.node(16);
             iconNode.getStyleClass().add("nav-icon");
 
             label = new Label(text);
             label.getStyleClass().add("nav-label");
-            label.setMaxWidth(Double.MAX_VALUE);
 
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
-            getChildren().addAll(marker, iconNode, label, spacer);
+
+            activeDot.setOpacity(0);
+            getChildren().addAll(iconNode, label, spacer, activeDot);
         }
 
         void setActive(boolean active) {
             getStyleClass().remove("nav-item-active");
             if (active) getStyleClass().add("nav-item-active");
-            marker.setOpacity(active ? 1 : 0);
-            marker.setStyle("-fx-background-color: " + (active ? "#FFFFFF" : Theme.ACCENT) + "; -fx-background-radius: 4;");
+            activeDot.setOpacity(active ? 1 : 0);
         }
     }
 }

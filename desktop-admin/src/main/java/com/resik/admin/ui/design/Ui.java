@@ -166,18 +166,14 @@ public final class Ui {
     public static <T> ComboBox<T> comboBox() {
         ComboBox<T> combo = new ComboBox<>();
         combo.setPrefHeight(Theme.CONTROL_HEIGHT);
-        combo.setStyle("-fx-background-color: rgba(255,255,255,0.94); -fx-background-radius: 14;"
-                + " -fx-border-color: rgba(20,60,40,0.16); -fx-border-width: 1; -fx-border-radius: 14;"
-                + " -fx-padding: 6 12; -fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT + ";");
+        combo.getStyleClass().add("glass-combo");
         return combo;
     }
 
     public static DatePicker datePicker() {
         DatePicker picker = new DatePicker();
         picker.setPrefHeight(Theme.CONTROL_HEIGHT);
-        picker.setStyle("-fx-background-color: rgba(255,255,255,0.94); -fx-background-radius: 14;"
-                + " -fx-border-color: rgba(20,60,40,0.16); -fx-border-width: 1; -fx-border-radius: 14;"
-                + " -fx-padding: 6 12; -fx-font-size: 13px;");
+        picker.getStyleClass().add("glass-combo");
         return picker;
     }
 
@@ -209,11 +205,11 @@ public final class Ui {
         badge.getStyleClass().add("badge");
         badge.setStyle("-fx-background-color: " + style.background() + ";"
                 + " -fx-text-fill: " + style.foreground() + ";"
-                + " -fx-background-radius: 10;"
+                + " -fx-background-radius: 999;"
                 + " -fx-border-color: " + style.border() + ";"
                 + " -fx-border-width: 1;"
-                + " -fx-border-radius: 10;"
-                + " -fx-padding: 4 10;"
+                + " -fx-border-radius: 999;"
+                + " -fx-padding: 4 11;"
                 + " -fx-font-size: 10px;"
                 + " -fx-font-weight: 700;");
         return badge;
