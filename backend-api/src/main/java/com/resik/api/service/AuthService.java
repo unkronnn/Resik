@@ -31,7 +31,7 @@ public class AuthService {
         String role = req.role() != null ? req.role().toUpperCase() : "MASYARAKAT";
 
         switch (role) {
-            case "PETUGAS" -> user = new Petugas();
+            case "PETUGAS", "BANK_SAMPAH" -> user = new Petugas();
             case "ADMIN" -> user = new Admin();
             default -> user = new Masyarakat();
         }

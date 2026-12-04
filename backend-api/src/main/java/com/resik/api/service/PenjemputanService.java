@@ -1,24 +1,13 @@
 package com.resik.api.service;
 
-import com.resik.api.entity.User;
-import com.resik.api.entity.Sampah;
-import com.resik.api.entity.Penjemputan;
-import com.resik.api.entity.DetailPenjemputan;
-import com.resik.api.entity.Transaksi;
-import com.resik.api.entity.Notifikasi;
 import com.resik.api.dto.PenjemputanDtos;
-import com.resik.api.repository.PenjemputanRepository;
-import com.resik.api.repository.DetailPenjemputanRepository;
-import com.resik.api.repository.SampahRepository;
-import com.resik.api.repository.UserRepository;
-import com.resik.api.repository.TransaksiRepository;
-import com.resik.api.repository.NotifikasiRepository;
+import com.resik.api.entity.*;
+import com.resik.api.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class PenjemputanService {
@@ -29,29 +18,35 @@ public class PenjemputanService {
     private final UserRepository userRepo;
     private final TransaksiRepository transaksiRepo;
     private final NotifikasiRepository notifRepo;
+    private final DompetService dompetService;
+    private final AuditLogService auditLogService;
 
     public PenjemputanService(PenjemputanRepository penjemputanRepo,
                               DetailPenjemputanRepository detailRepo,
                               SampahRepository sampahRepo,
                               UserRepository userRepo,
                               TransaksiRepository transaksiRepo,
-                              NotifikasiRepository notifRepo) {
+                              NotifikasiRepository notifRepo,
+                              DompetService dompetService,
+                              AuditLogService auditLogService) {
         this.penjemputanRepo = penjemputanRepo;
         this.detailRepo = detailRepo;
         this.sampahRepo = sampahRepo;
         this.userRepo = userRepo;
         this.transaksiRepo = transaksiRepo;
         this.notifRepo = notifRepo;
+        this.dompetService = dompetService;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
     public Penjemputan createPenjemputan(Long userId, PenjemputanDtos.CreateRequest req) {
         User user = userRepo.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User tidak ditemukan"));
+                .orElseThrow(() -> new IllegalArgumentException("User tidak ditemukan"));
 
         Penjemputan p = new Penjemputan();
         p.setUser(user);
-        p.setTanggalJemput(req.tanggalJemput());
+        p.setTanggalJemput(req.tanggalJemput() != null ? req.tanggalJemput() : LocalDate.now());
         p.setWaktuJemput(req.waktuJemput());
         p.setAlamat(req.alamat());
         p.setCatatan(req.catatan());
@@ -62,23 +57,27 @@ public class PenjemputanService {
 
         p = penjemputanRepo.save(p);
 
-        for (PenjemputanDtos.DetailRequest dr : req.details()) {
-            Sampah s = sampahRepo.findById(dr.sampahId())
-                    .orElseThrow(() -> new RuntimeException("Sampah tidak ditemukan"));
-            DetailPenjemputan dp = new DetailPenjemputan();
-            dp.setPenjemputan(p);
-            dp.setSampah(s);
-            dp.setEstimasiBerat(dr.estimasiBerat());
-            detailRepo.save(dp);
-            p.getDetailList().add(dp);
+        if (req.details() != null) {
+            for (PenjemputanDtos.DetailRequest dr : req.details()) {
+                if (dr == null || dr.sampahId() == null) continue;
+                Sampah s = sampahRepo.findById(dr.sampahId())
+                        .orElseThrow(() -> new IllegalArgumentException("Sampah tidak ditemukan"));
+                DetailPenjemputan dp = new DetailPenjemputan();
+                dp.setPenjemputan(p);
+                dp.setSampah(s);
+                dp.setEstimasiBerat(dr.estimasiBerat());
+                detailRepo.save(dp);
+                p.getDetailList().add(dp);
+            }
         }
 
         Notifikasi n = new Notifikasi();
         n.setUser(user);
         n.setJudul("Penjemputan Dibuat");
-        n.setPesan("Penjemputan sampah Anda telah dijadwalkan pada " + req.tanggalJemput());
+        n.setPesan("Penjemputan sampah Anda telah dijadwalkan pada " + p.getTanggalJemput());
         notifRepo.save(n);
 
+        auditLogService.record(user.getNama(), "CREATE_PENJEMPUTAN", "Penjemputan #" + p.getId() + " di " + p.getAlamat());
         return p;
     }
 
@@ -91,15 +90,47 @@ public class PenjemputanService {
     }
 
     public List<Penjemputan> getAll() {
-        return penjemputanRepo.findAll();
+        return penjemputanRepo.findAllWithRelations();
+    }
+
+    public List<Penjemputan> search(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return penjemputanRepo.findAllWithRelations();
+        }
+        return penjemputanRepo.searchByKeyword(keyword.trim());
+    }
+
+    public Optional<Penjemputan> getByQrCode(String qrCode) {
+        return penjemputanRepo.findByQrCode(qrCode);
+    }
+
+    @Transactional
+    public Penjemputan updateStatus(Long id, Penjemputan.PenjemputanStatus status) {
+        if (status == Penjemputan.PenjemputanStatus.DIBATALKAN) {
+            return batalkanTransaksi(id, "Admin");
+        }
+        Penjemputan p = penjemputanRepo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Penjemputan tidak ditemukan"));
+        if (p.getStatus() == Penjemputan.PenjemputanStatus.SELESAI
+                || p.getStatus() == Penjemputan.PenjemputanStatus.DIBATALKAN) {
+            throw new IllegalStateException("Status penjemputan #" + id + " sudah final (" + p.getStatus() + ")");
+        }
+        p.setStatus(status);
+        Penjemputan saved = penjemputanRepo.save(p);
+        auditLogService.record("Admin", "UPDATE_STATUS", "Status penjemputan #" + id + " -> " + status);
+        return saved;
     }
 
     @Transactional
     public Penjemputan assignPetugas(Long penjemputanId, Long petugasId) {
         Penjemputan p = penjemputanRepo.findById(penjemputanId)
-                .orElseThrow(() -> new RuntimeException("Penjemputan tidak ditemukan"));
+                .orElseThrow(() -> new IllegalArgumentException("Penjemputan tidak ditemukan"));
+        if (p.getStatus() == Penjemputan.PenjemputanStatus.SELESAI
+                || p.getStatus() == Penjemputan.PenjemputanStatus.DIBATALKAN) {
+            throw new IllegalStateException("Penjemputan #" + penjemputanId + " tidak dapat ditugaskan ulang");
+        }
         User petugas = userRepo.findById(petugasId)
-                .orElseThrow(() -> new RuntimeException("Petugas tidak ditemukan"));
+                .orElseThrow(() -> new IllegalArgumentException("Petugas tidak ditemukan"));
 
         p.setPetugas(petugas);
         p.setStatus(Penjemputan.PenjemputanStatus.DIJADWALKAN);
@@ -108,29 +139,47 @@ public class PenjemputanService {
         Notifikasi n = new Notifikasi();
         n.setUser(p.getUser());
         n.setJudul("Petugas Ditugaskan");
-        n.setPesan("Petugas akan datang menjemput sampah Anda pada " + p.getTanggalJemput());
+        n.setPesan("Petugas " + petugas.getNama() + " akan menjemput sampah Anda pada " + p.getTanggalJemput());
         notifRepo.save(n);
 
+        auditLogService.record("Admin", "ASSIGN_PETUGAS", "Tugaskan " + petugas.getNama() + " ke penjemputan #" + penjemputanId);
         return p;
     }
 
     @Transactional
     public Transaksi timbangSampah(PenjemputanDtos.TimbangRequest req) {
+        if (req == null || req.penjemputanId() == null) {
+            throw new IllegalArgumentException("ID penjemputan wajib diisi");
+        }
         Penjemputan p = penjemputanRepo.findById(req.penjemputanId())
-                .orElseThrow(() -> new RuntimeException("Penjemputan tidak ditemukan"));
+                .orElseThrow(() -> new IllegalArgumentException("Penjemputan tidak ditemukan"));
+
+        if (p.getStatus() == Penjemputan.PenjemputanStatus.SELESAI) {
+            throw new IllegalStateException("Penjemputan #" + p.getId() + " sudah selesai ditimbang (double-credit dicegah)");
+        }
+        if (p.getStatus() == Penjemputan.PenjemputanStatus.DIBATALKAN) {
+            throw new IllegalStateException("Penjemputan #" + p.getId() + " sudah dibatalkan");
+        }
+        if (p.getTransaksi() != null && p.getTransaksi().getStatus() == Transaksi.TransaksiStatus.BERHASIL) {
+            throw new IllegalStateException("Transaksi untuk penjemputan #" + p.getId() + " sudah tercatat");
+        }
 
         p.setStatus(Penjemputan.PenjemputanStatus.DIPROSES);
 
         BigDecimal total = BigDecimal.ZERO;
-
-        for (PenjemputanDtos.TimbangDetail td : req.details()) {
-            DetailPenjemputan dp = detailRepo.findById(td.detailId())
-                    .orElseThrow(() -> new RuntimeException("Detail tidak ditemukan"));
-            dp.setBeratAktual(td.beratAktual());
-            BigDecimal subtotal = td.beratAktual().multiply(dp.getSampah().getHargaPerKg());
-            dp.setSubtotal(subtotal);
-            detailRepo.save(dp);
-            total = total.add(subtotal);
+        if (req.details() != null) {
+            for (PenjemputanDtos.TimbangDetail td : req.details()) {
+                if (td == null || td.beratAktual() == null || td.beratAktual().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalArgumentException("Berat aktual harus lebih besar dari 0");
+                }
+                DetailPenjemputan dp = detailRepo.findById(td.detailId())
+                        .orElseThrow(() -> new IllegalArgumentException("Detail penjemputan tidak ditemukan"));
+                dp.setBeratAktual(td.beratAktual());
+                BigDecimal subtotal = td.beratAktual().multiply(dp.getSampah().getHargaPerKg());
+                dp.setSubtotal(subtotal);
+                detailRepo.save(dp);
+                total = total.add(subtotal);
+            }
         }
 
         p = penjemputanRepo.save(p);
@@ -145,10 +194,15 @@ public class PenjemputanService {
         p.setTransaksi(t);
         penjemputanRepo.save(p);
 
-        User masyarakat = p.getUser();
-        masyarakat.setSaldoDompet(masyarakat.getSaldoDompet().add(total));
-        masyarakat.setPoinReward(masyarakat.getPoinReward() + total.intValue() / 1000);
+        User masyarakat = userRepo.findByIdForUpdate(p.getUser().getId())
+                .orElse(p.getUser());
+        BigDecimal currentSaldo = masyarakat.getSaldoDompet() != null ? masyarakat.getSaldoDompet() : BigDecimal.ZERO;
+        int currentPoin = masyarakat.getPoinReward() != null ? masyarakat.getPoinReward() : 0;
+        masyarakat.setSaldoDompet(currentSaldo.add(total));
+        masyarakat.setPoinReward(currentPoin + total.intValue() / 1000);
         userRepo.save(masyarakat);
+
+        dompetService.recordSetoranCredit(masyarakat, total, t, "Setoran Sampah #" + p.getId());
 
         Notifikasi n = new Notifikasi();
         n.setUser(masyarakat);
@@ -156,6 +210,49 @@ public class PenjemputanService {
         n.setPesan("Setoran sampah Anda selesai. Total: Rp" + total + " telah masuk ke dompet digital.");
         notifRepo.save(n);
 
+        auditLogService.record("Petugas", "TIMBANG", "Timbang penjemputan #" + p.getId() + " total Rp " + total);
         return t;
+    }
+
+    @Transactional
+    public Penjemputan batalkanTransaksi(Long penjemputanId, String actor) {
+        Penjemputan p = penjemputanRepo.findById(penjemputanId)
+                .orElseThrow(() -> new IllegalArgumentException("Penjemputan tidak ditemukan"));
+        if (p.getStatus() == Penjemputan.PenjemputanStatus.DIBATALKAN) {
+            throw new IllegalStateException("Penjemputan #" + penjemputanId + " sudah dibatalkan sebelumnya");
+        }
+
+        Transaksi trx = p.getTransaksi();
+        if (trx != null && trx.getStatus() == Transaksi.TransaksiStatus.BERHASIL) {
+            BigDecimal total = trx.getTotalHarga() != null ? trx.getTotalHarga() : BigDecimal.ZERO;
+            User masyarakat = userRepo.findByIdForUpdate(p.getUser().getId())
+                    .orElse(p.getUser());
+            BigDecimal currentSaldo = masyarakat.getSaldoDompet() != null ? masyarakat.getSaldoDompet() : BigDecimal.ZERO;
+            if (currentSaldo.compareTo(total) < 0) {
+                throw new IllegalStateException("Void ditolak: saldo masyarakat kurang dari nilai transaksi Rp " + total);
+            }
+            int poinReversal = total.intValue() / 1000;
+            int currentPoin = masyarakat.getPoinReward() != null ? masyarakat.getPoinReward() : 0;
+
+            masyarakat.setSaldoDompet(currentSaldo.subtract(total));
+            masyarakat.setPoinReward(Math.max(0, currentPoin - poinReversal));
+            userRepo.save(masyarakat);
+
+            trx.setStatus(Transaksi.TransaksiStatus.GAGAL);
+            transaksiRepo.save(trx);
+
+            dompetService.recordReversal(masyarakat, total, trx, "Reversal / Void Penjemputan #" + p.getId());
+
+            Notifikasi n = new Notifikasi();
+            n.setUser(masyarakat);
+            n.setJudul("Transaksi Dibatalkan");
+            n.setPesan("Setoran #" + p.getId() + " dibatalkan (void). Saldo Rp" + total + " disesuaikan kembali.");
+            notifRepo.save(n);
+        }
+
+        p.setStatus(Penjemputan.PenjemputanStatus.DIBATALKAN);
+        Penjemputan saved = penjemputanRepo.save(p);
+        auditLogService.record(actor != null ? actor : "Admin", "VOID", "Void / batalkan penjemputan #" + penjemputanId);
+        return saved;
     }
 }
