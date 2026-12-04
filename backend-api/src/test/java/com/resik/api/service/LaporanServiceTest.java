@@ -1,5 +1,6 @@
 package com.resik.api.service;
 
+import com.resik.api.entity.Transaksi;
 import com.resik.api.repository.PenjemputanRepository;
 import com.resik.api.repository.TransaksiRepository;
 import com.resik.api.repository.UserRepository;
@@ -33,7 +34,7 @@ class LaporanServiceTest {
     }
 
     @Test
-    void getLaporanLingkungan_menggunakanAgregasiSqlDenganFilterPeriode() {
+    void getRingkasanPeriode_menggunakanAgregasiSqlDenganFilterPeriode() {
         LocalDate start = LocalDate.of(2026, 10, 1);
         LocalDate end = LocalDate.of(2026, 10, 31);
 
@@ -43,12 +44,12 @@ class LaporanServiceTest {
                 .thenReturn(new BigDecimal("40.0"));
         when(penjemputanRepo.countByTanggalJemputBetween(start, end)).thenReturn(15L);
         when(userRepo.count()).thenReturn(24L);
-        when(transaksiRepo.aggregateByKategori()).thenReturn(List.<Object[]>of(
+        when(transaksiRepo.aggregateByKategoriBetween(any(), any())).thenReturn(List.<Object[]>of(
                 new Object[]{"ANORGANIK", new BigDecimal("25.0"), new BigDecimal("125000")},
                 new Object[]{"ORGANIK", new BigDecimal("15.0"), new BigDecimal("60000")}
         ));
 
-        Map<String, Object> res = service.getLaporanLingkungan(start, end);
+        Map<String, Object> res = service.getRingkasanPeriode(start, end);
 
         assertEquals(12L, res.get("totalTransaksi"));
         assertEquals(0, new BigDecimal("185000").compareTo((BigDecimal) res.get("totalPembayaran")));
@@ -58,6 +59,45 @@ class LaporanServiceTest {
         assertEquals(24L, res.get("totalUser"));
         assertEquals(15L, res.get("totalPenjemputan"));
         assertEquals("2026-10-01", res.get("startDate"));
+        assertEquals("2026-10-31", res.get("endDate"));
         verify(transaksiRepo, never()).findAll();
+    }
+
+    @Test
+    void validasiPeriode_menolakRentangTanggalTerbalik() {
+        LocalDate start = LocalDate.of(2026, 10, 31);
+        LocalDate end = LocalDate.of(2026, 10, 1);
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.getByPeriode(start, end)
+        );
+        assertTrue(ex.getMessage().contains("lebih besar"));
+        verifyNoInteractions(transaksiRepo);
+    }
+
+    @Test
+    void validasiPeriode_menolakSalahSatuTanggalKosong() {
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.validasiPeriode(LocalDate.of(2026, 10, 1), null)
+        );
+        assertTrue(ex.getMessage().contains("bersamaan"));
+    }
+
+    @Test
+    void getByPeriode_memanggilQueryBetweenPadaRepository() {
+        LocalDate start = LocalDate.of(2026, 10, 10);
+        LocalDate end = LocalDate.of(2026, 10, 20);
+        Transaksi trx = new Transaksi();
+        trx.setId(99L);
+        trx.setTotalHarga(new BigDecimal("15000"));
+        when(transaksiRepo.findByTanggalBetween(any(), any())).thenReturn(List.of(trx));
+
+        List<Transaksi> hasil = service.getByPeriode(start, end);
+
+        assertEquals(1, hasil.size());
+        assertEquals(99L, hasil.get(0).getId());
+        verify(transaksiRepo).findByTanggalBetween(any(), any());
     }
 }
