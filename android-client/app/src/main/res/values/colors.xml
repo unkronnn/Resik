@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Obsidian UI Atomic Palette -->
+    <!-- Resik Dark Theme Palette -->
     <color name="green_primary">#006FEE</color>
     <color name="green_dark">#0C0C0E</color>
     <color name="green_light">#17C964</color>

@@ -51,7 +51,7 @@ fun RegisterScreen(
             modifier = Modifier
                 .size(72.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(ObsidianSurface2)
+                .background(DarkSurface2)
                 .padding(8.dp)
         )
         Spacer(Modifier.height(12.dp))

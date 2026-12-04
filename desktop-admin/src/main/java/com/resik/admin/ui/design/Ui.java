@@ -1,5 +1,7 @@
 package com.resik.admin.ui.design;
 
+import java.util.List;
+import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
@@ -14,6 +16,9 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -22,7 +27,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
-/** Factory methods for the shared Resik components. */
+/** Factory methods and responsive layout builders for Resik Desktop Admin. */
 public final class Ui {
 
     private Ui() { }
@@ -39,35 +44,172 @@ public final class Ui {
 
     public static VBox card(String styleClass) {
         VBox box = new VBox(14);
-        box.setPadding(new Insets(20));
+        box.setPadding(new Insets(18, 20, 18, 20));
+        box.setMinWidth(0);
+        box.setMaxWidth(Double.MAX_VALUE);
         box.getStyleClass().add(styleClass);
         return box;
     }
 
-    /* ---------- layout helpers ---------- */
+    /* ---------- responsive layout helpers ---------- */
+
+    /** Wrapping toolbar that never clips buttons on narrower windows. */
+    public static FlowPane toolbar(Node... nodes) {
+        FlowPane pane = new FlowPane(8, 8);
+        pane.setAlignment(Pos.CENTER_LEFT);
+        pane.setMinWidth(0);
+        pane.setMaxWidth(Double.MAX_VALUE);
+        if (nodes != null && nodes.length > 0) {
+            pane.getChildren().addAll(nodes);
+        }
+        return pane;
+    }
+
+    /**
+     * Responsive bento grid that automatically reflows between 4 columns, 2 columns,
+     * and 1 column based on container width with equal percentage widths.
+     */
+    public static GridPane responsiveGrid(List<? extends Node> nodes, ReadOnlyDoubleProperty widthProp,
+                                          double fourColMinWidth, double twoColMinWidth) {
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(12);
+        grid.setMinWidth(0);
+        grid.setMaxWidth(Double.MAX_VALUE);
+
+        Runnable layout = () -> {
+            double w = widthProp == null ? 1200 : widthProp.get();
+            int cols = w >= fourColMinWidth ? Math.min(4, nodes.size())
+                    : (w >= twoColMinWidth ? Math.min(2, nodes.size()) : 1);
+            if (cols <= 0) cols = 1;
+
+            grid.getChildren().clear();
+            grid.getColumnConstraints().clear();
+            for (int c = 0; c < cols; c++) {
+                ColumnConstraints cc = new ColumnConstraints();
+                cc.setPercentWidth(100.0 / cols);
+                cc.setHgrow(Priority.ALWAYS);
+                cc.setFillWidth(true);
+                grid.getColumnConstraints().add(cc);
+            }
+            for (int i = 0; i < nodes.size(); i++) {
+                Node n = nodes.get(i);
+                if (n instanceof Region r) {
+                    r.setMinWidth(0);
+                    r.setMaxWidth(Double.MAX_VALUE);
+                }
+                GridPane.setHgrow(n, Priority.ALWAYS);
+                GridPane.setFillWidth(n, true);
+                grid.add(n, i % cols, i / cols);
+            }
+        };
+
+        layout.run();
+        if (widthProp != null) {
+            final int[] lastCols = {-1};
+            widthProp.addListener((obs, oldV, newV) -> {
+                double w = newV.doubleValue();
+                int cols = w >= fourColMinWidth ? Math.min(4, nodes.size())
+                        : (w >= twoColMinWidth ? Math.min(2, nodes.size()) : 1);
+                if (cols != lastCols[0]) {
+                    lastCols[0] = cols;
+                    layout.run();
+                }
+            });
+        }
+        return grid;
+    }
+
+    /**
+     * Responsive 2-column split (e.g. 58% / 42%) that automatically
+     * stacks vertically below {@code breakpoint} width.
+     */
+    public static GridPane responsiveSplit(Node left, Node right, ReadOnlyDoubleProperty widthProp,
+                                           double breakpoint, double leftPercent) {
+        GridPane grid = new GridPane();
+        grid.setHgap(14);
+        grid.setVgap(14);
+        grid.setMinWidth(0);
+        grid.setMaxWidth(Double.MAX_VALUE);
+
+        if (left instanceof Region r) { r.setMinWidth(0); r.setMaxWidth(Double.MAX_VALUE); }
+        if (right instanceof Region r) { r.setMinWidth(0); r.setMaxWidth(Double.MAX_VALUE); }
+
+        Runnable apply = () -> {
+            double w = widthProp == null ? 1200 : widthProp.get();
+            boolean sideBySide = w >= breakpoint;
+            grid.getChildren().clear();
+            grid.getColumnConstraints().clear();
+
+            if (sideBySide) {
+                ColumnConstraints c1 = new ColumnConstraints();
+                c1.setPercentWidth(leftPercent);
+                c1.setHgrow(Priority.ALWAYS);
+                c1.setFillWidth(true);
+
+                ColumnConstraints c2 = new ColumnConstraints();
+                c2.setPercentWidth(100.0 - leftPercent);
+                c2.setHgrow(Priority.ALWAYS);
+                c2.setFillWidth(true);
+
+                grid.getColumnConstraints().addAll(c1, c2);
+                grid.add(left, 0, 0);
+                grid.add(right, 1, 0);
+            } else {
+                ColumnConstraints c1 = new ColumnConstraints();
+                c1.setPercentWidth(100.0);
+                c1.setHgrow(Priority.ALWAYS);
+                c1.setFillWidth(true);
+                grid.getColumnConstraints().add(c1);
+                grid.add(left, 0, 0);
+                grid.add(right, 0, 1);
+            }
+            GridPane.setHgrow(left, Priority.ALWAYS);
+            GridPane.setHgrow(right, Priority.ALWAYS);
+            GridPane.setFillWidth(left, true);
+            GridPane.setFillWidth(right, true);
+        };
+
+        apply.run();
+        if (widthProp != null) {
+            final boolean[] lastSide = {widthProp.get() >= breakpoint};
+            widthProp.addListener((obs, oldV, newV) -> {
+                boolean side = newV.doubleValue() >= breakpoint;
+                if (side != lastSide[0]) {
+                    lastSide[0] = side;
+                    apply.run();
+                }
+            });
+        }
+        return grid;
+    }
 
     public static HBox row() {
         HBox box = new HBox(12);
         box.setAlignment(Pos.CENTER_LEFT);
+        box.setMinWidth(0);
         return box;
     }
 
     public static HBox row(double spacing) {
         HBox box = new HBox(spacing);
         box.setAlignment(Pos.CENTER_LEFT);
+        box.setMinWidth(0);
         return box;
     }
 
-    /** A frosted horizontal row used for list entries inside cards. */
+    /** A nested dark row used for list entries inside cards. */
     public static HBox rowCard() {
-        return rowCard(20);
+        return rowCard(16);
     }
 
     public static HBox rowCard(double spacing) {
         HBox box = new HBox(spacing);
         box.setAlignment(Pos.CENTER_LEFT);
-        box.setPadding(new Insets(14, 18, 14, 18));
-        box.getStyleClass().add("glass-card");
+        box.setPadding(new Insets(12, 16, 12, 16));
+        box.setMinWidth(0);
+        box.setMaxWidth(Double.MAX_VALUE);
+        box.getStyleClass().add("row-card");
         return box;
     }
 
@@ -93,6 +235,7 @@ public final class Ui {
 
     public static Label subtitle(String text) {
         Label label = new Label(text);
+        label.setWrapText(true);
         label.getStyleClass().add("page-subtitle");
         return label;
     }
@@ -124,9 +267,12 @@ public final class Ui {
     /** The heading block used at the top of a card. */
     public static VBox cardHeader(String title, String description) {
         VBox head = new VBox(3);
+        head.setMinWidth(0);
         head.getChildren().add(heading(title));
         if (description != null && !description.isBlank()) {
-            head.getChildren().add(subtle(description));
+            Label desc = subtle(description);
+            desc.setWrapText(true);
+            head.getChildren().add(desc);
         }
         return head;
     }
@@ -194,6 +340,11 @@ public final class Ui {
     public static <T> TableView<T> table() {
         TableView<T> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setMinHeight(300);
+        table.setPrefHeight(420);
+        table.setMinWidth(0);
+        table.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(table, Priority.ALWAYS);
         table.getStyleClass().add("table-glass");
         return table;
     }
@@ -202,6 +353,7 @@ public final class Ui {
 
     public static Label badge(String text, Theme.StatusStyle style) {
         Label badge = new Label(text == null ? "" : text);
+        badge.setMinWidth(Region.USE_PREF_SIZE);
         badge.getStyleClass().add("badge");
         badge.setStyle("-fx-background-color: " + style.background() + ";"
                 + " -fx-text-fill: " + style.foreground() + ";"
@@ -210,7 +362,7 @@ public final class Ui {
                 + " -fx-border-width: 1;"
                 + " -fx-border-radius: 999;"
                 + " -fx-padding: 4 11;"
-                + " -fx-font-size: 10px;"
+                + " -fx-font-size: 10.5px;"
                 + " -fx-font-weight: 700;");
         return badge;
     }

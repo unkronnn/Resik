@@ -8,9 +8,8 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 
 /**
- * Monochrome 24x24 line icons (Lucide-style stroke glyphs) rendered with an
- * {@link SVGPath}. Each icon scales cleanly to the requested size and can be
- * coloured either by CSS (navigation) or by an inline stroke colour (chips).
+ * Monochrome 24x24 line icons rendered with an {@link SVGPath}. Each icon scales
+ * cleanly to the requested size and can be coloured either by CSS or inline stroke.
  */
 public enum Icon {
 
@@ -46,7 +45,24 @@ public enum Icon {
             + " M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0"
             + " M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"),
     PROFIL("M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"
-            + " M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0");
+            + " M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0"),
+    LOGOUT("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+            + " M16 17l5-5-5-5M21 12H9"),
+    SIDEBAR("M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"
+            + " M9 3v18"),
+    MAIL("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"
+            + " M22 8l-10 6L2 8"),
+    LOCK("M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"
+            + " M7 11V7a5 5 0 0 1 10 0v4"),
+    EYE("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z"),
+    EYE_OFF("M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"
+            + " M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"
+            + " M3 3l18 18"),
+    ARROW_RIGHT("M5 12h14 M13 6l6 6-6 6"),
+    MINIMIZE("M5 12h14"),
+    MAXIMIZE("M5 5h14v14H5z"),
+    RESTORE("M8 8h11v11H8z M5 16H4V4h12v1"),
+    CLOSE("M6 6l12 12 M18 6L6 18");
 
     private final String path;
 
@@ -63,11 +79,16 @@ public enum Icon {
 
     /** Creates a scalable stroke icon with an inline stroke colour. */
     public Node node(double size, Color color) {
+        return node(size, color, 1.9);
+    }
+
+    /** Creates a scalable stroke icon with custom stroke width. */
+    public Node node(double size, Color color, double strokeWidth) {
         SVGPath glyph = new SVGPath();
         glyph.setContent(path);
         glyph.setFill(Color.TRANSPARENT);
         glyph.setStroke(color == null ? Color.web(Theme.TEXT_MUTED) : color);
-        glyph.setStrokeWidth(1.9);
+        glyph.setStrokeWidth(strokeWidth);
         glyph.setStrokeLineCap(StrokeLineCap.ROUND);
         glyph.setStrokeLineJoin(StrokeLineJoin.ROUND);
         glyph.getStyleClass().add("icon-path");

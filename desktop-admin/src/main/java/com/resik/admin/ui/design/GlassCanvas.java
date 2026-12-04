@@ -10,7 +10,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 
 /**
- * Obsidian layered canvas (#0C0C0E -> #09090B) with a single restrained ambient halo.
+ * Layered dark canvas (#0C0C0E -> #09090B) with a single restrained ambient halo.
  */
 public final class GlassCanvas extends Pane {
 

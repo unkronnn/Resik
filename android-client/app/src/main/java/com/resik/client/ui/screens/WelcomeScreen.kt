@@ -26,7 +26,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    listOf(CanvasTop, ObsidianCard, CanvasBottom)
+                    listOf(CanvasTop, DarkCard, CanvasBottom)
                 )
             ),
         contentAlignment = Alignment.Center
@@ -41,7 +41,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
                 modifier = Modifier
                     .size(112.dp)
                     .clip(RoundedCornerShape(32.dp))
-                    .background(ObsidianSurface2),
+                    .background(DarkSurface2),
                 contentAlignment = Alignment.Center
             ) {
                 Image(painter = painterResource(R.drawable.ic_logo), contentDescription = "Resik Logo", modifier = Modifier.size(68.dp))

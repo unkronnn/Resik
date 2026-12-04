@@ -1,30 +1,46 @@
 package com.resik.admin;
 
 import com.resik.admin.ui.LoginView;
+import com.resik.admin.ui.design.WindowChrome;
 import javafx.application.Application;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.scene.paint.Color;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 
 public class ResikDesktopApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        LoginView loginView = new LoginView();
-        Scene scene = new Scene(loginView.getView(), 520, 720);
-        scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
+        stage.initStyle(StageStyle.UNDECORATED);
 
         var logoStream = getClass().getResourceAsStream("/resik-logo.png");
         if (logoStream != null) {
             stage.getIcons().add(new Image(logoStream));
         }
 
+        LoginView loginView = new LoginView(stage);
+        Rectangle2D vb = Screen.getPrimary().getVisualBounds();
+        double initW = Math.min(1080, Math.max(820, vb.getWidth() - 100));
+        double initH = Math.min(680, Math.max(580, vb.getHeight() - 100));
+
+        Scene scene = new Scene(loginView.getView(), initW, initH, Color.web("#0C0C0E"));
+        var css = getClass().getResource("/style.css");
+        if (css != null) {
+            scene.getStylesheets().add(css.toExternalForm());
+        }
+
+        WindowChrome chrome = WindowChrome.of(stage);
+        chrome.setMinSize(680, 520);
+        chrome.attachScene(scene, loginView.getView());
+
         stage.setTitle("Resik — Bank Sampah Digital");
         stage.setScene(scene);
-        stage.setMinWidth(420);
-        stage.setMinHeight(600);
         stage.setResizable(true);
-        stage.centerOnScreen();
+        chrome.centerWithSize(initW, initH);
         stage.show();
     }
 

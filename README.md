@@ -120,25 +120,26 @@ Aplikasi ini menerapkan konsep Pemrograman Berorientasi Objek secara menyeluruh:
 
 ## Struktur Project
 
-```
-resik/
-├── backend-api/              # Spring Boot REST API + PostgreSQL
-├── desktop-admin/            # JavaFX Desktop App (Admin/Petugas)
-├── android-client/           # Android App (Kotlin + Compose)
+```text
+Resik/
+├── .github/workflows/        # CI/CD (deploy VPS & build Windows EXE)
+├── backend-api/              # Spring Boot 3.2.5 REST API + PostgreSQL + Flyway + JUnit 5 Tests
+├── desktop-admin/            # JavaFX 21 Desktop Admin App (Maven + packaging/)
+├── android-client/           # Kotlin + Jetpack Compose Android Client (Gradle)
+├── assets/                   # Logo resmi (Resik, mark R, Universitas Harapan Bangsa)
 ├── docs/
-│   ├── Laporan-Resik-PBO.pdf         # User Manual (laporan PBO)
-│   ├── laporan-resik.html            # HTML source laporan
-│   ├── PRD-Bank-Sampah-Digital.md   # Product Requirements Document
-│   ├── android-preview.html          # Preview UI Android
-│   ├── presentasi/                   # Slide presentasi (HTML + PDF)
-│   ├── ui-ux/                        # Desain UI/UX (Figma exports)
-│   ├── screenshots-android/          # Screenshot aplikasi Android
-│   └── screenshots-desktop/          # Screenshot aplikasi Desktop
-├── assets/                   # Logo & gambar (Resik, UHB)
-├── scripts/                  # Build & deploy scripts
-├── .github/workflows/        # CI/CD (auto-deploy ke VPS)
-├── docker-compose.yml        # VPS deployment config
-├── deploy.sh                 # VPS deployment script
+│   ├── DEPLOY.md                     # Panduan deployment VPS & Docker Compose
+│   ├── PRD-Bank-Sampah-Digital.md    # Product Requirements Document
+│   ├── laporan/                      # Laporan PBO & Catatan Evaluasi Sistem (PDF)
+│   ├── presentasi/                   # Slide presentasi UTS PBO (PDF)
+│   ├── previews/                     # Interactive web preview (Desktop & Android)
+│   ├── screenshots/                  # Screenshot UI aplikasi terbaru (v3.8.1)
+│   └── screenshots-pertemuan/        # Dokumentasi kode Pertemuan 9–12
+├── scripts/
+│   └── deploy.sh             # Script deployment otomatis ke VPS
+├── Dockerfile                # Multi-stage Docker image untuk Backend API
+├── docker-compose.yml        # Stack PostgreSQL 16 + Backend API
+├── .gitignore
 └── README.md
 ```
 
@@ -148,13 +149,12 @@ resik/
 
 | Platform | File | Kebutuhan Sistem |
 |----------|------|-------------------|
-| **Android** | `Resik-Android-v3.6.apk` | Android 7.0+ (API 24) |
-| **macOS** | `Resik-Admin-macOS-v3.6.dmg` | macOS 11+ (Apple Silicon / Intel) |
-| **Windows** | `Resik-Admin-Setup-v3.6.exe` | Windows 10/11 (x64), installer bundle JRE 17 + JavaFX 21 |
-| **Cross-platform** | `Resik-Admin-v3.6.jar` | Java 17+ + JavaFX 21 |
-| **Backend** | `Resik-API-v3.6.jar` | Java 17+, PostgreSQL 16, Docker |
+| **Windows (Installer)** | `Resik-Admin-Setup-v3.8.1.exe` | Windows 10/11 (x64), NSIS installer **bundle JRE 17 + OpenJFX 21** (tanpa install Java) |
+| **Desktop (Fat JAR)** | `Resik-Admin-v3.8.1.jar` | Java 17+ (`java -jar Resik-Admin-v3.8.1.jar`) |
+| **Android (APK)** | `Resik-Android-v3.8.1.apk` | Android 7.0+ (API 24–34) |
+| **Backend API** | Build dari `backend-api/` atau Docker | Java 17+, PostgreSQL 16, Docker Compose |
 
-> Download semua release assets di [GitHub Releases](https://github.com/unkronnn/resik/releases).
+> Seluruh binary release (`.exe`, `.jar`, `.apk`) didistribusikan melalui [GitHub Releases](https://github.com/unkronnn/Resik/releases) — tidak di-commit ke source repository.
 
 ---
 
@@ -237,9 +237,9 @@ jpackage --name "Resik Admin" --app-version 3.6.0 --input target \
 
 ```bash
 # Di VPS (Linux x86_64)
-git clone https://github.com/unkronnn/resik.git /opt/resik
+git clone https://github.com/unkronnn/Resik.git /opt/resik
 cd /opt/resik
-bash deploy.sh
+bash scripts/deploy.sh
 ```
 
 Backend akan berjalan di `http://43.157.243.87:8081/api`

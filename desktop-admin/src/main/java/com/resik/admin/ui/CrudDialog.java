@@ -31,6 +31,7 @@ public class CrudDialog {
                 dialog.getDialogPane().getStylesheets().add(url);
             }
         }
+        dialog.getDialogPane().setStyle("-fx-background-color: #141416;");
     }
 
     public static Optional<Map<String, String>> showForm(String title, String submitText,

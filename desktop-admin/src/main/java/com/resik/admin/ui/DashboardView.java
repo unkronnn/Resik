@@ -8,6 +8,7 @@ import com.resik.admin.service.ApiClient;
 import com.resik.admin.service.ApiService;
 import com.resik.admin.service.DummyData;
 import com.resik.admin.service.LaporanService;
+import com.resik.admin.ui.design.AppTitleBar;
 import com.resik.admin.ui.design.EmptyState;
 import com.resik.admin.ui.design.GlassCanvas;
 import com.resik.admin.ui.design.Icon;
@@ -15,8 +16,11 @@ import com.resik.admin.ui.design.PageHeader;
 import com.resik.admin.ui.design.Sidebar;
 import com.resik.admin.ui.design.StatCard;
 import com.resik.admin.ui.design.Theme;
-import com.resik.admin.ui.design.TopBar;
 import com.resik.admin.ui.design.Ui;
+import com.resik.admin.ui.design.WindowChrome;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -74,14 +78,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Liquid-glass admin dashboard: floating sidebar, floating topbar and frosted pages. */
+/** Desktop admin dashboard with unified frameless titlebar and responsive collapsible sidebar. */
 public class DashboardView {
 
-    private final StackPane view;
+    private final VBox view;
     private final ScrollPane contentScroll;
     private final VBox contentArea;
     private final Sidebar sidebar;
-    private final TopBar topBar;
+    private final AppTitleBar titleBar;
     private final ObservableList<Penjemputan> penjemputanData = FXCollections.observableArrayList();
     private String leaderboardPeriod = "Bulanan";
     private String sampahFilter = "Semua";
@@ -101,7 +105,6 @@ public class DashboardView {
     private final ObservableList<EdukasiArticle> articles = FXCollections.observableArrayList();
     private Stage chatPopupStage;
     private volatile boolean isUpdatingClientList = false;
-    private Label accountNameLabel;
     private final ObservableList<String[]> verifBankRows = FXCollections.observableArrayList(
             new String[]{"1", "Bank Sampah Resik Pusat", "3201234567890001", "Ada", "BCA 8820 1234 5678", "MENUNGGU"},
             new String[]{"2", "Bank Sampah Resik Selatan", "3201234567890002", "Ada", "Mandiri 1300 9876 5432", "MENUNGGU"},
@@ -125,36 +128,52 @@ public class DashboardView {
     }
 
     public DashboardView() {
-        view = new StackPane();
-        view.getChildren().add(new GlassCanvas());
+        this(null);
+    }
+
+    public DashboardView(Stage stage) {
+        view = new VBox(0);
+        view.getStyleClass().add("app-window");
+
+        titleBar = createTitleBar(stage);
+
+        StackPane workspaceStack = new StackPane();
+        VBox.setVgrow(workspaceStack, Priority.ALWAYS);
+        workspaceStack.getChildren().add(new GlassCanvas());
 
         BorderPane shell = new BorderPane();
         shell.setStyle("-fx-background-color: transparent;");
 
         sidebar = createSidebar();
-        BorderPane.setMargin(sidebar, new Insets(16, 6, 16, 16));
         shell.setLeft(sidebar);
 
-        topBar = createTopBar();
-
         contentArea = new VBox(16);
-        contentArea.setPadding(new Insets(22, 26, 22, 26));
+        contentArea.setPadding(new Insets(22, 28, 28, 28));
+        contentArea.setMinWidth(0);
+        contentArea.setMaxWidth(Double.MAX_VALUE);
+
         contentScroll = Ui.scroll(contentArea);
-        VBox.setVgrow(contentScroll, Priority.ALWAYS);
+        contentScroll.setFitToWidth(true);
+        shell.setCenter(contentScroll);
 
-        VBox centre = new VBox(14);
-        centre.setPadding(new Insets(16, 16, 16, 6));
-        centre.getChildren().addAll(topBar, contentScroll);
-        shell.setCenter(centre);
+        workspaceStack.getChildren().add(shell);
+        view.getChildren().addAll(titleBar, workspaceStack);
 
-        view.getChildren().add(shell);
+        // Responsive window adaptation: auto-collapse rail < 1040px & tighten padding < 1080px
+        view.widthProperty().addListener((obs, oldW, newW) -> {
+            double w = newW.doubleValue();
+            if (!sidebar.isUserCollapsedPreference()) {
+                sidebar.setCollapsed(w < 1040);
+            }
+            titleBar.setCompact(w < 880);
+            contentArea.setPadding(w < 1080
+                    ? new Insets(16, 18, 22, 18)
+                    : new Insets(22, 28, 28, 28));
+        });
 
-        javafx.scene.Node chatBubble = chatBubbleButton();
-        StackPane.setAlignment(chatBubble, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(chatBubble, new Insets(0, 24, 24, 0));
-        view.getChildren().add(chatBubble);
-
-        sidebar.setStatus(AppConfig.DEMO_MODE ? "Mode Demo" : "Online · VPS", true);
+        String initStatus = AppConfig.DEMO_MODE ? "Mode Demo" : "Online · VPS";
+        sidebar.setStatus(initStatus, true);
+        titleBar.setStatus(initStatus, true);
         showDashboard();
         loadInitialDataAsync();
         startGlobalChatSync();
@@ -189,8 +208,11 @@ public class DashboardView {
                 penjemputanData.setAll(finalList);
                 if (AppConfig.DEMO_MODE) {
                     sidebar.setStatus("Mode Demo", true);
+                    titleBar.setStatus("Mode Demo", true);
                 } else {
-                    sidebar.setStatus(isOnline ? "Online · VPS" : "Offline · Fallback", isOnline);
+                    String st = isOnline ? "Online · VPS" : "Offline · Fallback";
+                    sidebar.setStatus(st, isOnline);
+                    titleBar.setStatus(st, isOnline);
                 }
                 if ("dashboard".equals(sidebar.activeId())) {
                     showDashboard();
@@ -227,7 +249,7 @@ public class DashboardView {
             sb.addItem("penjemputan", "Penjemputan", Icon.PICKUP, this::showPenjemputan);
             sb.addItem("jadwal", "Jadwal Penjemputan", Icon.RIWAYAT, this::showJadwal);
             sb.addItem("verifikasi", "Verifikasi & Approval", Icon.USERS, this::showVerifikasi);
-            sb.addItem("bankmanage", "Manajemen Bank Sampah", Icon.LOKASI, this::showManajemenBank);
+            sb.addItem("bankmanage", "Bank Sampah", Icon.LOKASI, this::showManajemenBank);
         }
 
         sb.addSection("Data");
@@ -255,29 +277,56 @@ public class DashboardView {
         }
         sb.addItem("profil", "Profil", Icon.PROFIL, this::showProfil);
 
+        sb.setProfile(AppConfig.userName, AppConfig.userRole);
+        sb.setOnProfileClick(() -> { sb.select("profil"); showProfil(); });
+        sb.setOnLogoutClick(this::logout);
         sb.select("dashboard");
-        sb.getChildren().add(accountFab());
         return sb;
     }
 
-    private TopBar createTopBar() {
-        TopBar bar = new TopBar();
+    private AppTitleBar createTitleBar(Stage stage) {
+        AppTitleBar bar = new AppTitleBar();
         String role = AppConfig.userRole == null ? "ADMIN" : AppConfig.userRole.toUpperCase();
-        bar.addLeft(Ui.muted("Bank Sampah Digital"));
-        bar.addLeft(Ui.badge(role, Theme.ACCENT, Theme.ACCENT_SOFT, Theme.ACCENT_BORDER));
+        String roleLabel = ("BANK_SAMPAH".equals(role) || "PETUGAS".equals(role)) ? "Bank Sampah" : "Admin";
+        bar.setWorkspaceContext(roleLabel);
+        bar.addRightAction(titlebarChatPill());
+
+        if (stage != null) {
+            bar.bindStage(stage);
+        } else {
+            view.sceneProperty().addListener((obs, oldScene, newScene) -> {
+                if (newScene != null) {
+                    newScene.windowProperty().addListener((wObs, oldW, newW) -> {
+                        if (newW instanceof Stage s) bar.bindStage(s);
+                    });
+                    if (newScene.getWindow() instanceof Stage s) bar.bindStage(s);
+                }
+            });
+        }
         return bar;
     }
 
-    private javafx.scene.Node chatBubbleButton() {
-        Button btn = Ui.button("Pesan", "btn-primary", e -> showChatPopup());
-        btn.setStyle("-fx-background-color: #006FEE; -fx-text-fill: white; -fx-background-radius: 999; -fx-padding: 10 18; -fx-font-weight: 700;");
-        Circle dot = new Circle(9, Color.web("#F31260"));
+    private javafx.scene.Node titlebarChatPill() {
+        HBox pill = new HBox(6);
+        pill.setAlignment(Pos.CENTER);
+        pill.setMinHeight(26);
+        pill.setPrefHeight(26);
+        pill.setMaxHeight(26);
+        pill.getStyleClass().add("titlebar-chat-pill");
+        pill.setOnMouseClicked(e -> showChatPopup());
+
+        Label text = new Label("Pesan");
+        text.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #E4E4E7;");
+
+        Circle dot = new Circle(7.5, Color.web("#006FEE"));
         chatUnreadLabel = new Label(String.valueOf(unreadChat));
-        chatUnreadLabel.setStyle("-fx-text-fill: white; -fx-font-size: 10px; -fx-font-weight: 800;");
+        chatUnreadLabel.setStyle("-fx-text-fill: white; -fx-font-size: 9px; -fx-font-weight: 800;");
         StackPane badge = new StackPane(dot, chatUnreadLabel);
-        chatBubbleWrap = new StackPane(btn, badge);
-        StackPane.setAlignment(badge, Pos.TOP_RIGHT);
-        StackPane.setMargin(badge, new Insets(-4, -4, 0, 0));
+
+        pill.getChildren().addAll(Icon.CHAT.node(12.5, Color.web("#A1A1AA")), text, badge);
+        chatBubbleWrap = new StackPane(pill);
+        chatBubbleWrap.setMaxHeight(26);
+        javafx.scene.control.Tooltip.install(chatBubbleWrap, new javafx.scene.control.Tooltip("Buka jendela Chat Client"));
         return chatBubbleWrap;
     }
 
@@ -286,58 +335,11 @@ public class DashboardView {
         javafx.animation.ScaleTransition st = new javafx.animation.ScaleTransition(javafx.util.Duration.millis(180), chatBubbleWrap);
         st.setFromX(1.0);
         st.setFromY(1.0);
-        st.setToX(1.12);
-        st.setToY(1.12);
+        st.setToX(1.10);
+        st.setToY(1.10);
         st.setAutoReverse(true);
         st.setCycleCount(2);
         st.play();
-    }
-
-    private javafx.scene.Node accountFab() {
-        String role = AppConfig.userRole == null ? "ADMIN" : AppConfig.userRole.toUpperCase();
-        String displayRole = ("BANK_SAMPAH".equals(role) || "PETUGAS".equals(role)) ? "Bank Sampah" : role.equals("MASYARAKAT") ? "Masyarakat" : "Admin";
-        String name = (AppConfig.userName == null || AppConfig.userName.isBlank()) ? "Administrator" : AppConfig.userName;
-
-        HBox card = new HBox(10);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(10, 12, 10, 12));
-        card.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 16;"
-                + " -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1; -fx-border-radius: 16;"
-                + " -fx-cursor: hand;");
-
-        StackPane avatar = new StackPane();
-        avatar.setMinSize(36, 36);
-        avatar.setPrefSize(36, 36);
-        avatar.setMaxSize(36, 36);
-        avatar.setStyle("-fx-background-color: #006FEE; -fx-background-radius: 18;");
-        Label initial = new Label(name.substring(0, 1).toUpperCase());
-        initial.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: white;");
-        avatar.getChildren().add(initial);
-
-        VBox info = new VBox(1);
-        HBox.setHgrow(info, Priority.ALWAYS);
-        accountNameLabel = new Label(name);
-        accountNameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
-        Label roleLbl = new Label(displayRole);
-        roleLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        info.getChildren().addAll(accountNameLabel, roleLbl);
-
-        Label chevron = new Label("›");
-        chevron.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-
-        card.getChildren().addAll(avatar, info, chevron);
-
-        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
-        javafx.scene.control.MenuItem profile = new javafx.scene.control.MenuItem("Profil Saya");
-        profile.setOnAction(e -> { sidebar.select("profil"); showProfil(); });
-        javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Pengaturan Akun");
-        settings.setOnAction(e -> { sidebar.select("profil"); showProfil(); });
-        javafx.scene.control.MenuItem logout = new javafx.scene.control.MenuItem("Keluar");
-        logout.setOnAction(e -> logout());
-        menu.getItems().addAll(profile, settings, new javafx.scene.control.SeparatorMenuItem(), logout);
-
-        card.setOnMouseClicked(e -> menu.show(card, javafx.geometry.Side.TOP, 0, 8));
-        return card;
     }
 
     private void logout() {
@@ -365,15 +367,21 @@ public class DashboardView {
         AppConfig.userEmail = null;
 
         Stage stage = (Stage) view.getScene().getWindow();
-        LoginView loginView = new LoginView();
-        Scene scene = new Scene(loginView.getView(), 520, 720);
+        LoginView loginView = new LoginView(stage);
+        Rectangle2D vb = Screen.getPrimary().getVisualBounds();
+        double w = Math.min(1080, Math.max(820, vb.getWidth() - 100));
+        double h = Math.min(680, Math.max(580, vb.getHeight() - 100));
+
+        Scene scene = new Scene(loginView.getView(), w, h, Color.web("#0C0C0E"));
         var css = getClass().getResource("/style.css");
         if (css != null) scene.getStylesheets().add(css.toExternalForm());
+
+        WindowChrome chrome = WindowChrome.of(stage);
+        chrome.setMinSize(680, 520);
+        chrome.attachScene(scene, loginView.getView());
         stage.setScene(scene);
-        stage.setMaximized(false);
         stage.setTitle("Resik — Bank Sampah Digital");
-        stage.setResizable(true);
-        stage.centerOnScreen();
+        chrome.centerWithSize(w, h);
     }
 
     private PageHeader pageHeader(String title, String description) {
@@ -395,9 +403,22 @@ public class DashboardView {
 
     private void showDashboard() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Dashboard");
 
         PageHeader header = new PageHeader("Dashboard", "Ringkasan operasional bank sampah", todayLabel());
-        contentArea.getChildren().add(header);
+        HBox.setHgrow(header, Priority.ALWAYS);
+        header.setMinWidth(0);
+
+        FlowPane headerActions = Ui.toolbar(
+                Ui.button("Muat Ulang", "btn-secondary", e -> loadInitialDataAsync()),
+                Ui.button("Penjemputan", "btn-primary", e -> { sidebar.select("penjemputan"); showPenjemputan(); })
+        );
+        headerActions.setAlignment(Pos.CENTER_RIGHT);
+
+        HBox headerRow = new HBox(16, header, headerActions);
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+        headerRow.setMinWidth(0);
+        contentArea.getChildren().add(headerRow);
 
         int countMenunggu = 0, countDijadwalkan = 0, countSelesai = 0;
         for (Penjemputan p : penjemputanData) {
@@ -417,63 +438,82 @@ public class DashboardView {
         StatCard totalUser = new StatCard("Total User", String.valueOf(userDisplayCount), Icon.USERS, Theme.TINT_VIOLET);
         totalUser.setHint("masyarakat aktif");
 
-        HBox statsRow = new HBox(14);
-        HBox.setHgrow(menunggu, Priority.ALWAYS);
-        HBox.setHgrow(dijadwalkan, Priority.ALWAYS);
-        HBox.setHgrow(selesai, Priority.ALWAYS);
-        HBox.setHgrow(totalUser, Priority.ALWAYS);
-        statsRow.getChildren().addAll(menunggu, dijadwalkan, selesai, totalUser);
-        contentArea.getChildren().add(statsRow);
+        GridPane statsGrid = Ui.responsiveGrid(
+                List.of(menunggu, dijadwalkan, selesai, totalUser),
+                contentArea.widthProperty(), 840, 480);
+        contentArea.getChildren().add(statsGrid);
 
         VBox chartBox = Ui.card();
-        chartBox.getChildren().add(Ui.cardHeader("Tren Setoran per Kategori", "Pilih rentang waktu untuk melihat tren setoran."));
+        HBox chartHead = new HBox(12);
+        chartHead.setAlignment(Pos.CENTER_LEFT);
+        VBox chartTitleBox = Ui.cardHeader("Tren Setoran per Kategori", "Pilih rentang waktu untuk melihat tren setoran.");
+        HBox.setHgrow(chartTitleBox, Priority.ALWAYS);
 
-        HBox rangeBar = new HBox(8);
+        HBox rangePill = new HBox(2);
+        rangePill.setAlignment(Pos.CENTER);
+        rangePill.getStyleClass().add("segmented-pill");
         for (String range : new String[]{"Harian", "Mingguan", "Bulanan"}) {
-            Button rangeBtn = Ui.button(range, range.equals(chartRange) ? "btn-primary" : "btn-secondary", e -> {
+            Button rangeBtn = new Button(range);
+            rangeBtn.getStyleClass().add("seg-btn");
+            if (range.equals(chartRange)) rangeBtn.getStyleClass().add("seg-btn-active");
+            rangeBtn.setOnAction(e -> {
                 chartRange = range;
                 showDashboard();
             });
-            rangeBar.getChildren().add(rangeBtn);
+            rangePill.getChildren().add(rangeBtn);
         }
-        chartBox.getChildren().add(rangeBar);
+        chartHead.getChildren().addAll(chartTitleBox, rangePill);
+        chartBox.getChildren().add(chartHead);
 
         LineChart<String, Number> categoryChart = createCategoryLineChart();
-        categoryChart.setPrefHeight(240);
+        categoryChart.setPrefHeight(260);
+        categoryChart.setMinHeight(220);
+        VBox.setVgrow(categoryChart, Priority.ALWAYS);
         chartBox.getChildren().add(categoryChart);
 
         VBox recentBox = Ui.card();
-        recentBox.getChildren().add(Ui.cardHeader("Penjemputan Terbaru", "Permintaan penjemputan terbaru dari masyarakat."));
+        HBox recentHead = new HBox(12);
+        recentHead.setAlignment(Pos.CENTER_LEFT);
+        VBox recentTitle = Ui.cardHeader("Penjemputan Terbaru", "Permintaan penjemputan terbaru dari masyarakat.");
+        HBox.setHgrow(recentTitle, Priority.ALWAYS);
+        Button seeAllBtn = Ui.button("Semua", "btn-secondary", e -> { sidebar.select("penjemputan"); showPenjemputan(); });
+        seeAllBtn.setStyle("-fx-padding: 5 12; -fx-font-size: 11.5px;");
+        recentHead.getChildren().addAll(recentTitle, seeAllBtn);
+        recentBox.getChildren().add(recentHead);
+
         VBox list = new VBox(8);
-        for (Penjemputan p : penjemputanData) {
-            HBox row = Ui.rowCard(16);
+        int limit = Math.min(penjemputanData.size(), 6);
+        for (int i = 0; i < limit; i++) {
+            Penjemputan p = penjemputanData.get(i);
+            HBox row = Ui.rowCard(12);
             Label idL = new Label("#" + String.format("%03d", p.getId()));
-            idL.setPrefWidth(52);
-            idL.setStyle("-fx-font-size: 12px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
+            idL.setMinWidth(Region.USE_PREF_SIZE);
+            idL.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
             VBox ab = new VBox(2);
+            ab.setMinWidth(0);
             HBox.setHgrow(ab, Priority.ALWAYS);
-            Label al = new Label(p.getAlamat());
-            al.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-            Label cl = new Label(p.getCatatan());
+            Label al = new Label(p.getAlamat() != null ? p.getAlamat() : "-");
+            al.setMinWidth(0);
+            al.setMaxWidth(Double.MAX_VALUE);
+            al.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
+            Label cl = new Label((p.getTanggalJemput() != null ? p.getTanggalJemput() + " · " : "")
+                    + (p.getCatatan() != null ? p.getCatatan() : ""));
+            cl.setMinWidth(0);
+            cl.setMaxWidth(Double.MAX_VALUE);
             cl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
             ab.getChildren().addAll(al, cl);
-            Label tl = new Label(p.getTanggalJemput() != null ? p.getTanggalJemput().toString() : "-");
-            tl.setPrefWidth(96);
-            tl.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
             Label statusBadge = Ui.statusBadge(p.getStatus());
-            row.getChildren().addAll(idL, ab, tl, statusBadge);
-            row.setStyle(row.getStyle() + " -fx-cursor: hand;");
+            row.getChildren().addAll(idL, ab, statusBadge);
+            row.setStyle("-fx-cursor: hand;");
             row.setOnMouseClicked(e -> showPenjemputanDetail(p));
             list.getChildren().add(row);
         }
+        if (list.getChildren().isEmpty()) {
+            list.getChildren().add(new EmptyState("Belum ada penjemputan", "Permintaan penjemputan akan muncul di sini."));
+        }
         recentBox.getChildren().add(list);
 
-        HBox twoCol = new HBox(16);
-        HBox.setHgrow(chartBox, Priority.ALWAYS);
-        HBox.setHgrow(recentBox, Priority.ALWAYS);
-        chartBox.setPrefWidth(460);
-        recentBox.setPrefWidth(460);
-        twoCol.getChildren().addAll(chartBox, recentBox);
+        GridPane twoCol = Ui.responsiveSplit(chartBox, recentBox, contentArea.widthProperty(), 860, 58.0);
         contentArea.getChildren().add(twoCol);
     }
 
@@ -481,12 +521,13 @@ public class DashboardView {
 
     private void showPenjemputan() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Penjemputan");
         contentArea.getChildren().add(pageHeader("Manajemen Penjemputan", "Pilih penjemputan, tugaskan petugas, dan perbarui status."));
 
         TableView<Penjemputan> table = styledTable();
         table.setItems(penjemputanData);
 
-        HBox actionBar = new HBox(10);
+        FlowPane actionBar = Ui.toolbar();
         actionBar.getChildren().add(Ui.button("Tambah Penjemputan", "btn-primary", e -> {
             CrudDialog.showForm("Tambah Penjemputan", "Simpan",
                     List.of(
@@ -680,7 +721,8 @@ public class DashboardView {
         contentArea.getChildren().add(actionBar);
 
         TextField searchField = Ui.textField("Cari alamat, status, atau catatan...");
-        searchField.setPrefWidth(420);
+        searchField.setPrefWidth(340);
+        searchField.setMaxWidth(460);
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal == null || newVal.isEmpty()) {
                 table.setItems(penjemputanData);
@@ -696,7 +738,6 @@ public class DashboardView {
                 table.setItems(filtered);
             }
         });
-        contentArea.getChildren().add(searchField);
 
         int menunggu = 0, dijadwalkan = 0, diproses = 0, selesai = 0;
         for (Penjemputan p : penjemputanData) {
@@ -705,13 +746,15 @@ public class DashboardView {
             else if ("DIPROSES".equals(p.getStatus())) diproses++;
             else if ("SELESAI".equals(p.getStatus())) selesai++;
         }
-        HBox counts = new HBox(14);
-        counts.setAlignment(Pos.CENTER_LEFT);
-        counts.getChildren().add(countChip("#D97706", menunggu + " Menunggu"));
-        counts.getChildren().add(countChip("#2563EB", dijadwalkan + " Dijadwalkan"));
-        counts.getChildren().add(countChip("#7C3AED", diproses + " Diproses"));
-        counts.getChildren().add(countChip("#059669", selesai + " Selesai"));
-        contentArea.getChildren().add(counts);
+        FlowPane counts = Ui.toolbar(
+                countChip("#F59E0B", menunggu + " Menunggu"),
+                countChip("#3B82F6", dijadwalkan + " Dijadwalkan"),
+                countChip("#8B5CF6", diproses + " Diproses"),
+                countChip("#17C964", selesai + " Selesai")
+        );
+        FlowPane filterRow = Ui.toolbar(searchField, counts);
+        filterRow.setHgap(16);
+        contentArea.getChildren().add(filterRow);
 
         TableColumn<Penjemputan, String> c1 = new TableColumn<>("ID");
         c1.setCellValueFactory(d -> new SimpleStringProperty(String.format("%03d", d.getValue().getId())));
@@ -813,6 +856,7 @@ public class DashboardView {
 
     private void showJadwal() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Jadwal Penjemputan");
         contentArea.getChildren().add(pageHeader("Jadwal Penjemputan", "Penjemputan terurut berdasarkan tanggal dan waktu."));
 
         Map<LocalDate, List<Penjemputan>> grouped = new TreeMap<>();
@@ -835,14 +879,19 @@ public class DashboardView {
                 HBox row = Ui.rowCard(14);
 
                 Label waktu = new Label(p.getWaktuJemput() != null ? p.getWaktuJemput() : "-");
-                waktu.setPrefWidth(96);
+                waktu.setMinWidth(Region.USE_PREF_SIZE);
                 waktu.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
                 VBox main = new VBox(2);
+                main.setMinWidth(0);
                 HBox.setHgrow(main, Priority.ALWAYS);
                 Label alamat = new Label(p.getAlamat());
+                alamat.setMinWidth(0);
+                alamat.setMaxWidth(Double.MAX_VALUE);
                 alamat.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
                 Label catatan = new Label(p.getCatatan());
+                catatan.setMinWidth(0);
+                catatan.setMaxWidth(Double.MAX_VALUE);
                 catatan.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
                 main.getChildren().addAll(alamat, catatan);
 
@@ -850,7 +899,7 @@ public class DashboardView {
                         ? "Petugas: " + p.getPetugas().getNama()
                         : ("DIJADWALKAN".equals(p.getStatus()) ? "Petugas: Ditugaskan" : "Petugas: belum ada");
                 Label petugas = new Label(petugasNama);
-                petugas.setPrefWidth(140);
+                petugas.setMaxWidth(160);
                 petugas.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
                 Label status = Ui.statusBadge(p.getStatus());
@@ -1001,6 +1050,7 @@ public class DashboardView {
 
     private void showSampah() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Data Sampah");
         contentArea.getChildren().add(pageHeader("Data Sampah", "Kelola jenis sampah dan harga per kilogram (VPS)."));
 
         List<Sampah> all = ApiService.getSampah();
@@ -1011,7 +1061,7 @@ public class DashboardView {
         TableView<Sampah> table = styledTable();
         table.setItems(FXCollections.observableArrayList(filtered));
 
-        HBox bar = new HBox(10);
+        FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Tambah Sampah", "btn-primary", e -> {
             CrudDialog.showForm("Tambah Jenis Sampah", "Simpan",
                     List.of(
@@ -1062,7 +1112,7 @@ public class DashboardView {
         bar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> showSampah()));
         contentArea.getChildren().add(bar);
 
-        HBox filterBar = new HBox(8);
+        FlowPane filterBar = Ui.toolbar();
         String[] categories = {"Semua", "ORGANIK", "ANORGANIK", "B3", "RESIDU"};
         for (String category : categories) {
             String variant = category.equals(sampahFilter) ? "btn-primary" : "btn-secondary";
@@ -1128,6 +1178,7 @@ public class DashboardView {
 
     private void showEdukasi() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Edukasi Sampah");
         contentArea.getChildren().add(pageHeader("Edukasi Sampah", "Artikel dan panduan pemilahan sampah."));
 
         if (articles.isEmpty()) {
@@ -1153,11 +1204,10 @@ public class DashboardView {
             }
         }
 
-        HBox bar = new HBox(10);
-        bar.getChildren().add(Ui.button("Upload Artikel", "btn-primary", e -> showArticleForm(null)));
+        FlowPane bar = Ui.toolbar(Ui.button("Upload Artikel", "btn-primary", e -> showArticleForm(null)));
         contentArea.getChildren().add(bar);
 
-        HBox filterBar = new HBox(8);
+        FlowPane filterBar = Ui.toolbar();
         String[] filters = {"Semua", "ORGANIK", "ANORGANIK", "B3", "RESIDU"};
         for (String f : filters) {
             String variant = f.equals(eduFilter) ? "btn-primary" : "btn-secondary";
@@ -1282,6 +1332,7 @@ public class DashboardView {
 
     private void showDompet() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Dompet Digital");
         contentArea.getChildren().add(pageHeader("Dompet Digital", "Saldo, poin, dan transaksi per tipe akun."));
 
         ComboBox<String> mode = Ui.comboBox();
@@ -1300,18 +1351,18 @@ public class DashboardView {
             List<Map<String, Object>> dompetList = ApiService.getAllDompet();
             if (dompetList.isEmpty()) dompetList = DummyData.getDompetList();
             for (Map<String, Object> d : dompetList) {
-                HBox row = Ui.rowCard(20);
+                HBox row = Ui.rowCard(14);
                 Label nm = new Label(String.valueOf(d.get("nama")));
-                nm.setPrefWidth(260);
-                nm.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
+                nm.setMinWidth(0);
+                nm.setMaxWidth(Double.MAX_VALUE);
+                HBox.setHgrow(nm, Priority.ALWAYS);
+                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
                 Label sd = new Label(String.valueOf(d.get("saldo")));
-                sd.setPrefWidth(120);
-                sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.ACCENT + ";");
+                sd.setMinWidth(Region.USE_PREF_SIZE);
+                sd.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
                 Label pi = new Label(String.valueOf(d.get("poin")));
-                pi.setPrefWidth(90);
-                pi.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + Theme.WARNING + ";");
+                pi.setMinWidth(Region.USE_PREF_SIZE);
+                pi.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.WARNING + ";");
                 Button topupBtn = Ui.button("Top-up", "btn-secondary", ev -> {
                     CrudDialog.showForm("Top-up Saldo — " + d.get("nama"), "Top-up",
                             List.of(new CrudDialog.FormField("jumlah", "Jumlah Top-up (Rp)", "50000")), null
@@ -1330,7 +1381,7 @@ public class DashboardView {
                         }
                     });
                 });
-                row.getChildren().addAll(nm, spacer, sd, pi, topupBtn);
+                row.getChildren().addAll(nm, sd, pi, topupBtn);
                 list.getChildren().add(row);
             }
         } else if ("Bank Sampah".equals(dompetMode)) {
@@ -1340,30 +1391,33 @@ public class DashboardView {
                     {"Bank Sampah Resik Timur", "BRI 0021 4567 8901", "Rp 1.930.000"}
             };
             for (String[] b : banks) {
-                HBox row = Ui.rowCard(20);
+                HBox row = Ui.rowCard(14);
+                VBox info = new VBox(2);
+                info.setMinWidth(0);
+                HBox.setHgrow(info, Priority.ALWAYS);
                 Label nm = new Label(b[0]);
-                nm.setPrefWidth(240);
-                nm.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
+                nm.setMinWidth(0);
+                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
                 Label rek = new Label(b[1]);
-                rek.setPrefWidth(220);
+                rek.setMinWidth(0);
                 rek.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
+                info.getChildren().addAll(nm, rek);
                 Label sd = new Label(b[2]);
-                sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.ACCENT + ";");
-                row.getChildren().addAll(nm, rek, spacer, sd);
+                sd.setMinWidth(Region.USE_PREF_SIZE);
+                sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
+                row.getChildren().addAll(info, sd);
                 list.getChildren().add(row);
             }
         } else {
-            HBox row = Ui.rowCard(20);
+            HBox row = Ui.rowCard(14);
             Label nm = new Label("Admin Resik");
-            nm.setPrefWidth(240);
+            nm.setMinWidth(0);
+            HBox.setHgrow(nm, Priority.ALWAYS);
             nm.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
             Label sd = new Label("Payroll: Rp 8.360.000");
-            sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.ACCENT + ";");
-            row.getChildren().addAll(nm, spacer, sd);
+            sd.setMinWidth(Region.USE_PREF_SIZE);
+            sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
+            row.getChildren().addAll(nm, sd);
             list.getChildren().add(row);
 
             Label trxTitle = Ui.heading("Transaksi terakhir");
@@ -1374,14 +1428,16 @@ public class DashboardView {
                     {"Setoran masyarakat", "2026-10-18", "Rp 22.500"}
             };
             for (String[] t : trx) {
-                HBox r = Ui.rowCard(16);
+                HBox r = Ui.rowCard(14);
                 Label n = new Label(t[0]);
+                n.setMinWidth(0);
                 HBox.setHgrow(n, Priority.ALWAYS);
                 n.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT + ";");
                 Label d = new Label(t[1]);
-                d.setPrefWidth(110);
+                d.setMinWidth(Region.USE_PREF_SIZE);
                 d.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
                 Label v = new Label(t[2]);
+                v.setMinWidth(Region.USE_PREF_SIZE);
                 v.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
                 r.getChildren().addAll(n, d, v);
                 list.getChildren().add(r);
@@ -1395,9 +1451,10 @@ public class DashboardView {
 
     private void showLeaderboard() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Leaderboard");
         contentArea.getChildren().add(pageHeader("Leaderboard", "Ranking kontribusi masyarakat (VPS)."));
 
-        HBox periodBar = new HBox(8);
+        FlowPane periodBar = Ui.toolbar();
         String[] periods = {"Harian", "Mingguan", "Bulanan", "Tahunan"};
         for (String period : periods) {
             String variant = leaderboardPeriod.equals(period) ? "btn-primary" : "btn-secondary";
@@ -1421,19 +1478,19 @@ public class DashboardView {
             String[] names = {"Syukron Maulana", "Zain Ghathfaan", "Riri Syafala", "Ahmad Fauzi", "Siti Nurhaliza"};
             int[] poins = {320, 280, 250, 180, 120};
             for (int i = 0; i < names.length; i++) {
-                HBox row = Ui.rowCard(16);
+                HBox row = Ui.rowCard(14);
                 Label rank = new Label(String.valueOf(i + 1));
-                rank.setPrefWidth(30);
-                rank.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: "
-                        + (i == 0 ? "#D97706" : i == 1 ? "#8A928E" : i == 2 ? "#B45309" : "#8A928E") + ";");
+                rank.setMinWidth(28);
+                rank.setStyle("-fx-font-size: 15px; -fx-font-weight: 700; -fx-text-fill: "
+                        + (i == 0 ? "#F59E0B" : i == 1 ? "#A1A1AA" : i == 2 ? "#D97706" : "#6B6B70") + ";");
                 Label nm = new Label(names[i]);
-                nm.setPrefWidth(250);
-                nm.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
+                nm.setMinWidth(0);
+                HBox.setHgrow(nm, Priority.ALWAYS);
+                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
                 Label pi = new Label((poins[i] * factor / 30) + " poin");
-                pi.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.ACCENT + ";");
-                row.getChildren().addAll(rank, nm, spacer, pi);
+                pi.setMinWidth(Region.USE_PREF_SIZE);
+                pi.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
+                row.getChildren().addAll(rank, nm, pi);
                 list.getChildren().add(row);
             }
         } else {
@@ -1445,19 +1502,19 @@ public class DashboardView {
                 Object saldoObj = item.getOrDefault("saldo", 0);
                 String saldoStr = saldoObj instanceof Number ? "Rp " + ((Number) saldoObj).doubleValue() : "Rp 0";
 
-                HBox row = Ui.rowCard(16);
+                HBox row = Ui.rowCard(14);
                 Label rankL = new Label(String.valueOf(rank));
-                rankL.setPrefWidth(30);
-                rankL.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: "
-                        + (rank == 1 ? "#F39C12" : rank == 2 ? "#94A3B8" : rank == 3 ? "#CD7F32" : "#94A3B8") + ";");
+                rankL.setMinWidth(28);
+                rankL.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: "
+                        + (rank == 1 ? "#F59E0B" : rank == 2 ? "#A1A1AA" : rank == 3 ? "#D97706" : "#6B6B70") + ";");
                 Label nm = new Label(nama);
-                nm.setPrefWidth(250);
-                nm.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
-                Label pi = new Label(poinStr + " | " + saldoStr);
-                pi.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: " + Theme.ACCENT + ";");
-                row.getChildren().addAll(rankL, nm, spacer, pi);
+                nm.setMinWidth(0);
+                HBox.setHgrow(nm, Priority.ALWAYS);
+                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
+                Label pi = new Label(poinStr + " · " + saldoStr);
+                pi.setMinWidth(Region.USE_PREF_SIZE);
+                pi.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
+                row.getChildren().addAll(rankL, nm, pi);
                 list.getChildren().add(row);
             }
         }
@@ -1468,6 +1525,7 @@ public class DashboardView {
 
     private void showLaporanHarian() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Laporan Periode");
         contentArea.getChildren().add(pageHeader(
                 "Laporan Periode & Ekspor",
                 "Filter rentang tanggal, ringkasan agregasi periode, serta ekspor CSV dan PDF (OpenPDF 1.3.30)."));
@@ -1476,15 +1534,15 @@ public class DashboardView {
         bankCombo.setItems(FXCollections.observableArrayList(
                 "Semua Bank Sampah", "Resik Pusat", "Resik Selatan", "Resik Timur", "Resik Barat"));
         bankCombo.setValue(laporanBank);
-        bankCombo.setPrefWidth(210);
+        bankCombo.setPrefWidth(200);
 
         DatePicker txtTglMulai = Ui.datePicker();
         txtTglMulai.setValue(laporanTglMulai);
-        txtTglMulai.setPrefWidth(150);
+        txtTglMulai.setPrefWidth(148);
 
         DatePicker txtTglAkhir = Ui.datePicker();
         txtTglAkhir.setValue(laporanTglAkhir);
-        txtTglAkhir.setPrefWidth(150);
+        txtTglAkhir.setPrefWidth(148);
 
         Label lblMulai = new Label("Mulai:");
         lblMulai.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
@@ -1495,7 +1553,10 @@ public class DashboardView {
                 laporanFilterAktif ? "Periode: " + LaporanService.formatPeriode(laporanTglMulai, laporanTglAkhir) : "Periode: Semua Data",
                 Theme.ACCENT, Theme.ACCENT_SOFT, Theme.ACCENT_BORDER);
 
-        HBox statsRow = new HBox(14);
+        StackPane statsHost = new StackPane();
+        statsHost.setMinWidth(0);
+        statsHost.setMaxWidth(Double.MAX_VALUE);
+
         TableView<Penjemputan> table = styledTable();
         TableColumn<Penjemputan, String> tc1 = new TableColumn<>("ID");
         tc1.setCellValueFactory(d -> new SimpleStringProperty(String.format("#%03d", d.getValue().getId())));
@@ -1530,7 +1591,6 @@ public class DashboardView {
                     ? "Periode: " + LaporanService.formatPeriode(mulai, akhir)
                     : "Periode: Semua Data (" + ringkasan.totalTransaksi() + " transaksi)");
 
-            statsRow.getChildren().clear();
             StatCard cTrx = new StatCard("Transaksi / Selesai",
                     ringkasan.totalTransaksi() + " / " + ringkasan.totalSelesai(), Icon.RIWAYAT, Theme.TINT_BLUE);
             cTrx.setHint(laporanFilterAktif ? "dalam periode terpilih" : "seluruh data tersimpan");
@@ -1543,11 +1603,9 @@ public class DashboardView {
             StatCard cCo2 = new StatCard("Reduksi CO2",
                     String.format(Locale.US, "%.1f kg", ringkasan.estimasiCo2Kg()), Icon.SAMPAH, Theme.TINT_VIOLET);
             cCo2.setHint("estimasi dampak lingkungan");
-            HBox.setHgrow(cTrx, Priority.ALWAYS);
-            HBox.setHgrow(cPay, Priority.ALWAYS);
-            HBox.setHgrow(cKg, Priority.ALWAYS);
-            HBox.setHgrow(cCo2, Priority.ALWAYS);
-            statsRow.getChildren().addAll(cTrx, cPay, cKg, cCo2);
+
+            statsHost.getChildren().setAll(Ui.responsiveGrid(
+                    List.of(cTrx, cPay, cKg, cCo2), contentArea.widthProperty(), 840, 480));
 
             table.setItems(FXCollections.observableArrayList(filtered));
             updateCharts(filtered, chartBox);
@@ -1610,28 +1668,16 @@ public class DashboardView {
             }
         });
 
-        HBox toolbarTop = new HBox(10);
-        toolbarTop.setAlignment(Pos.CENTER_LEFT);
-        toolbarTop.getChildren().addAll(bankCombo, lblMulai, txtTglMulai, lblAkhir, txtTglAkhir, btnFilter, btnSemua);
-
-        HBox toolbarExport = new HBox(10);
-        toolbarExport.setAlignment(Pos.CENTER_LEFT);
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        toolbarExport.getChildren().addAll(periodeBadge, spacer, btnCsv, btnPdf);
+        FlowPane toolbarTop = Ui.toolbar(bankCombo, lblMulai, txtTglMulai, lblAkhir, txtTglAkhir, btnFilter, btnSemua);
+        FlowPane toolbarExport = Ui.toolbar(periodeBadge, btnCsv, btnPdf);
 
         VBox toolbarCard = Ui.card();
         toolbarCard.getChildren().addAll(toolbarTop, toolbarExport);
-        contentArea.getChildren().addAll(toolbarCard, statsRow);
+        contentArea.getChildren().addAll(toolbarCard, statsHost);
 
         refreshLaporan.run();
 
-        HBox reportCols = new HBox(16);
-        HBox.setHgrow(table, Priority.ALWAYS);
-        HBox.setHgrow(chartBox, Priority.ALWAYS);
-        table.setPrefWidth(520);
-        chartBox.setPrefWidth(380);
-        reportCols.getChildren().addAll(table, chartBox);
+        GridPane reportCols = Ui.responsiveSplit(table, chartBox, contentArea.widthProperty(), 880, 56.0);
         contentArea.getChildren().add(reportCols);
     }
 
@@ -1739,7 +1785,9 @@ public class DashboardView {
             statusCount.put(st, statusCount.getOrDefault(st, 0) + 1);
         }
 
-        HBox pieRow = new HBox(16);
+        FlowPane pieRow = Ui.toolbar();
+        pieRow.setHgap(10);
+        pieRow.setVgap(10);
         pieRow.setPadding(new Insets(8, 0, 0, 0));
         for (Map.Entry<String, Integer> entry : statusCount.entrySet()) {
             String status = entry.getKey();
@@ -1766,6 +1814,7 @@ public class DashboardView {
 
     private void showRiwayatSetoran() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Riwayat Setoran");
         contentArea.getChildren().add(pageHeader("Riwayat Setoran & Pembayaran", "Semua transaksi yang telah selesai."));
 
         TableView<Penjemputan> table = styledTable();
@@ -1801,9 +1850,10 @@ public class DashboardView {
 
     private void showUsers() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Manajemen User");
         contentArea.getChildren().add(pageHeader("Manajemen User", "Kelola akun masyarakat, petugas, dan admin (VPS)."));
 
-        HBox bar = new HBox(10);
+        FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Tambah User", "btn-primary", e -> {
             CrudDialog.showForm("Tambah User", "Simpan",
                     List.of(
@@ -2108,15 +2158,30 @@ public class DashboardView {
     @SuppressWarnings("unchecked")
     private void showChat() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Chat Client");
 
         HBox chatRoot = new HBox();
         chatRoot.setStyle("-fx-background-radius: 18;");
+        chatRoot.setMinWidth(0);
+        chatRoot.setMinHeight(460);
         HBox.setHgrow(chatRoot, Priority.ALWAYS);
         VBox.setVgrow(chatRoot, Priority.ALWAYS);
 
+        // Bind Chat panel height to viewport so it fills vertical space cleanly
+        Runnable syncChatHeight = () -> {
+            if (contentScroll.getViewportBounds() != null) {
+                double avail = contentScroll.getViewportBounds().getHeight() - 48;
+                chatRoot.setPrefHeight(Math.max(460, avail));
+            }
+        };
+        syncChatHeight.run();
+        contentScroll.viewportBoundsProperty().addListener((obs, oldB, newB) -> syncChatHeight.run());
+
         VBox leftPanel = new VBox();
-        leftPanel.setPrefWidth(340);
-        leftPanel.setStyle("-fx-background-color: #141416; -fx-background-radius: 22 0 0 22; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1 1 1 1;");
+        leftPanel.setPrefWidth(280);
+        leftPanel.setMinWidth(220);
+        leftPanel.setMaxWidth(320);
+        leftPanel.setStyle("-fx-background-color: #141416; -fx-background-radius: 20 0 0 20; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1 1 1 1;");
 
         HBox leftHeader = new HBox(10);
         leftHeader.setPadding(new Insets(16, 16, 12, 16));
@@ -2542,11 +2607,12 @@ public class DashboardView {
 
     private void showLokasi() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Lokasi Bank Sampah");
         contentArea.getChildren().add(pageHeader("Lokasi Bank Sampah", "Kelola lokasi bank sampah (VPS)."));
 
         List<Map<String, Object>> lokasiList = AppConfig.DEMO_MODE ? List.of() : ApiService.getLokasi();
 
-        HBox bar = new HBox(10);
+        FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Tambah Lokasi", "btn-primary", e -> {
             CrudDialog.showForm("Tambah Lokasi", "Simpan",
                     List.of(
@@ -2708,13 +2774,20 @@ public class DashboardView {
 
     private void showProfil() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Profil");
         contentArea.getChildren().add(pageHeader("Profil", "Informasi akun administrator."));
 
         VBox card = Ui.card();
+        card.setMaxWidth(720);
 
         GridPane grid = new GridPane();
         grid.setHgap(16);
         grid.setVgap(12);
+        ColumnConstraints labelCol = new ColumnConstraints(118);
+        ColumnConstraints fieldCol = new ColumnConstraints();
+        fieldCol.setHgrow(Priority.ALWAYS);
+        fieldCol.setFillWidth(true);
+        grid.getColumnConstraints().addAll(labelCol, fieldCol);
 
         TextField namaField = Ui.textField();
         namaField.setText(AppConfig.userName);
@@ -2749,13 +2822,11 @@ public class DashboardView {
         Label idLabel = new Label("User ID: " + AppConfig.userId);
         idLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
-        HBox actionBar = new HBox(10);
+        FlowPane actionBar = Ui.toolbar();
         actionBar.getChildren().add(Ui.button("Simpan Perubahan", "btn-primary", e -> {
             AppConfig.userName = namaField.getText().trim();
             AppConfig.userEmail = emailField.getText().trim();
-            if (accountNameLabel != null) {
-                accountNameLabel.setText(AppConfig.userName);
-            }
+            sidebar.setProfile(AppConfig.userName, AppConfig.userRole);
             if (!AppConfig.DEMO_MODE) {
                 String alamatVal = alamatArea.getText().trim();
                 String telpVal = telpField.getText().trim();
@@ -2857,6 +2928,7 @@ public class DashboardView {
 
     private void showVerifikasi() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Verifikasi & Approval");
         contentArea.getChildren().add(pageHeader("Verifikasi & Approval", "Approve akun Bank Sampah dan masyarakat sebelum aktif."));
 
         contentArea.getChildren().add(Ui.heading("Bank Sampah"));
@@ -2865,7 +2937,7 @@ public class DashboardView {
                 verifBankRows);
         contentArea.getChildren().add(bank);
 
-        HBox bar = new HBox(10);
+        FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Preview", "btn-secondary", e -> {
             String[] sel = bank.getSelectionModel().getSelectedItem();
             if (sel == null) {
@@ -2922,12 +2994,13 @@ public class DashboardView {
 
     private void showManajemenBank() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Manajemen Bank Sampah");
         contentArea.getChildren().add(pageHeader("Manajemen Bank Sampah", "Status aktif, rating, batas layanan, dan komisi platform."));
         TableView<String[]> table = quickTable(
                 new String[]{"Nama", "Rating", "Batas Layanan/hari", "Komisi", "Status"},
                 bankManageRows);
         contentArea.getChildren().add(table);
-        HBox bar = new HBox(10);
+        FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Edit Komisi", "btn-secondary", e -> {
             String[] sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) {
@@ -2962,6 +3035,7 @@ public class DashboardView {
 
     private void showAuditLog() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Audit Log");
         contentArea.getChildren().add(pageHeader("Audit Log", "Riwayat aksi admin & transaksi atomik tersimpan di database."));
         TableView<String[]> table = quickTable(
                 new String[]{"Waktu", "Admin", "Aksi", "Detail"},
@@ -2990,6 +3064,7 @@ public class DashboardView {
 
     private void showTimbangan() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Input Timbangan");
         contentArea.getChildren().add(pageHeader("Input Timbangan", "Konfirmasi hasil timbang dan upload foto bukti."));
 
         ObservableList<String[]> timbangRows = FXCollections.observableArrayList();
@@ -3027,7 +3102,7 @@ public class DashboardView {
                 new String[]{"ID", "Nama Masyarakat", "Kategori", "Estimasi", "Hasil Timbang", "Status"},
                 timbangRows);
         contentArea.getChildren().add(table);
-        HBox bar = new HBox(10);
+        FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Input Hasil", "btn-primary", e -> {
             String[] sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) {
@@ -3100,6 +3175,7 @@ public class DashboardView {
 
     private void showStokSampah() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Stok Sampah");
         contentArea.getChildren().add(pageHeader("Stok Sampah", "Akumulasi kg per kategori, siap jual ke pengepul."));
         TableView<String[]> table = quickTable(
                 new String[]{"Kategori", "Total kg", "Harga beli/kg", "Harga jual/kg", "Margin"},
@@ -3115,6 +3191,7 @@ public class DashboardView {
 
     private void showLaporanBank() {
         contentArea.getChildren().clear();
+        titleBar.setPageTitle("Laporan Bank");
         contentArea.getChildren().add(pageHeader("Laporan Bank", "Performa bank sampah per periode."));
         TableView<String[]> table = quickTable(
                 new String[]{"Periode", "Setoran", "Total kg", "Pendapatan", "Pencairan"},
@@ -3126,7 +3203,7 @@ public class DashboardView {
         contentArea.getChildren().add(table);
     }
 
-    public StackPane getView() {
+    public VBox getView() {
         return view;
     }
 

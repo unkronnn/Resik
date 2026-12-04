@@ -269,7 +269,7 @@ fun ChatScreen(onBack: () -> Unit) {
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(12.dp).background(ObsidianCard), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp).background(DarkCard), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = input, onValueChange = { input = it }, placeholder = { Text("Ketik pesan...", fontSize = 14.sp) },
                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = GreenPrimary, unfocusedBorderColor = BorderLight))
@@ -296,7 +296,7 @@ fun ChatScreen(onBack: () -> Unit) {
 private fun ChatBubble(msg: ChatMsg) {
     val isMe = msg.fromMe
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start) {
-        Box(modifier = Modifier.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (isMe) 16.dp else 4.dp, bottomEnd = if (isMe) 4.dp else 16.dp)).background(if (isMe) GreenPrimary else ObsidianSurface2).padding(horizontal = 14.dp, vertical = 10.dp).widthIn(max = 280.dp)) {
+        Box(modifier = Modifier.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (isMe) 16.dp else 4.dp, bottomEnd = if (isMe) 4.dp else 16.dp)).background(if (isMe) GreenPrimary else DarkSurface2).padding(horizontal = 14.dp, vertical = 10.dp).widthIn(max = 280.dp)) {
             Column { Text(msg.text, fontSize = 14.sp, color = if (isMe) BgWhite else TextPrimary); Text(msg.time, fontSize = 10.sp, color = if (isMe) BgWhite.copy(alpha = 0.72f) else TextHint) }
         }
     }
@@ -342,7 +342,7 @@ fun PenjemputanScreen(onBack: () -> Unit, onCreate: () -> Unit) {
             }
             LazyColumn(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(penjemputanList) { item ->
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard)) {
+                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = DarkCard)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) { Text("#${String.format("%03d", item.id)}", fontSize = 12.sp, color = TextHint, fontWeight = FontWeight.Bold); Spacer(Modifier.weight(1f)); StatusBadge(item.status) }
                             Spacer(Modifier.height(8.dp))
@@ -448,7 +448,7 @@ private fun PenjemputanForm(onBack: () -> Unit, onSubmit: (String, String, Strin
                     val isSelected = selectedKategori == kat
                     val color = kategoriColors[kat] ?: TextPrimary
                     val icon = kategoriIcons[kat] ?: Icons.Filled.Delete
-                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (isSelected) color else ObsidianSurface2).clickable { selectedKategori = kat }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (isSelected) color else DarkSurface2).clickable { selectedKategori = kat }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, contentDescription = null, tint = if (isSelected) BgWhite else color, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(kat, fontSize = 10.sp, color = if (isSelected) BgWhite else TextSecondary, fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -459,7 +459,7 @@ private fun PenjemputanForm(onBack: () -> Unit, onSubmit: (String, String, Strin
             Text("2. Pilih Sampah & Estimasi Berat", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             filteredSampah.forEach { item ->
                 val berat = beratMap[item.judul] ?: ""
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard)) {
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = DarkCard)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) { Text(item.judul, fontSize = 14.sp, color = TextPrimary, fontWeight = FontWeight.Medium); Text(item.harga, fontSize = 12.sp, color = GreenPrimary) }
                         OutlinedTextField(value = berat, onValueChange = { beratMap[item.judul] = it.filter { c -> c.isDigit() || c == '.' } }, placeholder = { Text("kg", fontSize = 12.sp) }, modifier = Modifier.width(80.dp), shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = GreenPrimary, unfocusedBorderColor = BorderLight))
@@ -605,7 +605,7 @@ private fun StatusBadge(status: String) {
         "DIPROSES" -> Color(0x24A78BFA) to Color(0xFFC4B5FD)
         "SELESAI" -> GreenMint to GreenLight
         "DIBATALKAN" -> RedLight to RedLogout
-        else -> ObsidianSurface2 to TextSecondary
+        else -> DarkSurface2 to TextSecondary
     }
     Box(modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(bg).padding(horizontal = 10.dp, vertical = 4.dp)) { Text(status, fontSize = 10.sp, color = fg, fontWeight = FontWeight.Bold) }
 }
@@ -656,7 +656,7 @@ fun RiwayatScreen(onBack: () -> Unit) {
         // Filter chips
         Row(modifier = Modifier.fillMaxWidth().padding(16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEach { f ->
-                Box(modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (filter == f) GreenPrimary else ObsidianSurface2).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Box(modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (filter == f) GreenPrimary else DarkSurface2).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 8.dp)) {
                     Text(f, fontSize = 11.sp, color = if (filter == f) BgWhite else TextSecondary, fontWeight = if (filter == f) FontWeight.Bold else FontWeight.Normal)
                 }
             }
@@ -664,7 +664,7 @@ fun RiwayatScreen(onBack: () -> Unit) {
 
         LazyColumn(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filtered) { item ->
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard), modifier = Modifier.clickable { selectedItem = item }) {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = DarkCard), modifier = Modifier.clickable { selectedItem = item }) {
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(GreenMint), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Paid, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp)) }
                         Spacer(Modifier.width(12.dp))
@@ -691,7 +691,7 @@ fun RiwayatScreen(onBack: () -> Unit) {
                         DetailRow("Status", item.status)
                     }
                 },
-                containerColor = ObsidianCard
+                containerColor = DarkCard
             )
         }
     }
@@ -750,10 +750,10 @@ fun DompetScreen(saldo: String, poin: String, onBack: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(BgLight)) {
-        Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF14181F), ObsidianCard))).padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF14181F), DarkCard))).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = BgWhite) }; Text("Dompet Digital", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = BgWhite) }
             Spacer(Modifier.height(20.dp))
-            Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ObsidianSurface2).border(1.dp, GlassBorder, RoundedCornerShape(22.dp)).padding(24.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(DarkSurface2).border(1.dp, GlassBorder, RoundedCornerShape(22.dp)).padding(24.dp)) {
                 Column {
                     Text("Total Saldo", fontSize = 13.sp, color = TextSecondary)
                     Text(liveSaldo, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = BgWhite)
@@ -781,7 +781,7 @@ fun DompetScreen(saldo: String, poin: String, onBack: () -> Unit) {
         Text("Riwayat Transaksi", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.padding(20.dp))
         LazyColumn(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(riwayatList) { item ->
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard)) {
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = DarkCard)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) { Text(item.jenis, fontSize = 13.sp, color = TextPrimary); Text(item.tanggal, fontSize = 11.sp, color = TextHint) }
                         Text(item.jumlah, fontSize = 14.sp, color = GreenPrimary, fontWeight = FontWeight.Bold)
@@ -843,7 +843,7 @@ fun DompetScreen(saldo: String, poin: String, onBack: () -> Unit) {
                 dismissButton = {
                     TextButton(onClick = { showTarikDialog = false }) { Text("Batal", color = TextSecondary) }
                 },
-                containerColor = ObsidianCard
+                containerColor = DarkCard
             )
         }
     }
@@ -875,7 +875,7 @@ fun LeaderboardScreen(onBack: () -> Unit) {
         GradientHeader("Leaderboard", onBack)
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             board.forEachIndexed { i, (nama, pts, rank) ->
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = if (i == 0) GreenMint else ObsidianCard)) {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = if (i == 0) GreenMint else DarkCard)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = when(rank) { 1 -> Color(0xFFF39C12); 2 -> Color(0xFF94A3B8); 3 -> Color(0xFFCD7F32); else -> TextHint }, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.width(12.dp))
@@ -939,14 +939,14 @@ fun EdukasiScreen(onBack: () -> Unit) {
         // Filter chips
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEach { f ->
-                Box(modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (filter == f) GreenPrimary else ObsidianSurface2).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Box(modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(if (filter == f) GreenPrimary else DarkSurface2).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 8.dp)) {
                     Text(f, fontSize = 11.sp, color = if (filter == f) BgWhite else TextSecondary, fontWeight = if (filter == f) FontWeight.Bold else FontWeight.Normal)
                 }
             }
         }
         LazyColumn(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filtered) { item ->
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard)) {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = DarkCard)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(GreenMint), contentAlignment = Alignment.Center) { Icon(item.icon, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(24.dp)) }
                         Spacer(Modifier.width(12.dp))
@@ -1274,7 +1274,7 @@ fun QrScannerScreen(onBack: () -> Unit, onScan: () -> Unit) {
                 }
                 Spacer(Modifier.height(24.dp))
                 lookupInfo?.let { info ->
-                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard), modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = DarkCard), modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Hasil Verifikasi QR", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = GreenLight)
                             Spacer(Modifier.height(4.dp))
@@ -1333,7 +1333,7 @@ fun QrScannerScreen(onBack: () -> Unit, onScan: () -> Unit) {
                 dismissButton = {
                     TextButton(onClick = { showManualDialog = false }) { Text("Batal", color = TextSecondary) }
                 },
-                containerColor = ObsidianCard
+                containerColor = DarkCard
             )
         }
     }

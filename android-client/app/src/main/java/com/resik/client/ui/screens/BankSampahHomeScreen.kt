@@ -106,7 +106,7 @@ fun BankSampahHomeScreen(
             Spacer(Modifier.height(16.dp))
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                colors = CardDefaults.cardColors(containerColor = DarkCard),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth().border(1.dp, BorderLight, RoundedCornerShape(20.dp))
             ) {
@@ -156,7 +156,7 @@ fun BankSampahHomeScreen(
 fun PickupCard(p: BankPickup, onNavigate: () -> Unit) {
     Card(
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+        colors = CardDefaults.cardColors(containerColor = DarkCard),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth().border(1.dp, BorderLight, RoundedCornerShape(22.dp))
     ) {

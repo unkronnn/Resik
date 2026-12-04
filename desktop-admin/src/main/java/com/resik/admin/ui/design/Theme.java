@@ -6,15 +6,15 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
 /**
- * Design tokens for the Resik desktop admin application — Obsidian UI Atomic.
+ * Design tokens for the Resik desktop admin application — Dark UI Theme.
  *
- * <p>Layered obsidian depth (#0C0C0E -> #141416 -> #1C1C1F -> #242428) separated by
+ * <p>Layered dark neutrals (#0C0C0E -> #141416 -> #1C1C1F -> #242428) separated by
  * crisp 1px hairlines, cobalt #006FEE primary CTAs, neutral secondary controls, and
  * #17C964 emerald operational status indicators.</p>
  */
 public final class Theme {
 
-    /* ---------- canvas (Obsidian Layered Depth) ---------- */
+    /* ---------- canvas (Layered Dark Depth) ---------- */
     public static final String CANVAS_TOP = "#0C0C0E";
     public static final String CANVAS_BOTTOM = "#09090B";
 

@@ -54,12 +54,12 @@ fun LoginScreen(
             modifier = Modifier
                 .size(80.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(ObsidianSurface2)
+                .background(DarkSurface2)
                 .padding(10.dp)
         )
         Spacer(Modifier.height(12.dp))
         Text("Resik", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Bank Sampah Digital · Obsidian", fontSize = 13.sp, color = TextSecondary)
+        Text("Bank Sampah Digital", fontSize = 13.sp, color = TextSecondary)
         Spacer(Modifier.height(32.dp))
 
         // Email

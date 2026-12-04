@@ -175,14 +175,14 @@ fun HomeScreen(
                     .padding(bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // ===== Obsidian UI Atomic Wallet Card (ResikPay) =====
+                // ===== Wallet Card (ResikPay) =====
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF14181F), ObsidianCard, Color(0xFF121814))
+                                listOf(Color(0xFF14181F), DarkCard, Color(0xFF121814))
                             )
                         )
                         .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
@@ -218,7 +218,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .weight(1.15f)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(ObsidianSurface2)
+                                    .background(DarkSurface2)
                                     .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
                                     .clickable { onNavDompet() }
                                     .padding(horizontal = 13.dp, vertical = 10.dp)
@@ -331,7 +331,7 @@ fun HomeScreen(
                         }
                     }
 
-                    // Mini Realtime Vector GPS Map Canvas (Obsidian Dark Radar)
+                    // Mini Realtime Vector GPS Map Canvas (Dark Radar)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -479,7 +479,7 @@ private fun WalletGlassAction(label: String, icon: ImageVector, onClick: () -> U
             modifier = Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(11.dp))
-                .background(ObsidianSurface2)
+                .background(DarkSurface2)
                 .border(1.dp, GlassBorder, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
         ) {

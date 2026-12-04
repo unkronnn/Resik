@@ -1,33 +1,50 @@
-# Build artifacts
+# Compiled & packaged release binaries (upload to GitHub Releases, never commit)
+*.dmg
+*.exe
+*.msi
+*.apk
+*.aab
+*.jar
+!android-client/gradle/wrapper/gradle-wrapper.jar
+
+# Maven & Java build outputs
+target/
+**/target/
+dependency-reduced-pom.xml
+**/dependency-reduced-pom.xml
 release/
 desktop-admin/lib/
-desktop-admin/target/
-backend-api/target/
+desktop-admin/jre-win/
+desktop-admin/javafx-win/
 backend-api/.mvn/
 backend-api/mvnw
 backend-api/mvnw.cmd
 desktop-admin/.mvn/
 desktop-admin/mvnw
 desktop-admin/mvnw.cmd
+uploads/
 
-# Android
+# Android & Gradle build outputs + secrets
 android-client/.gradle/
 android-client/build/
 android-client/app/build/
 android-client/local.properties
 android-client/app/google-services.json
+*.jks
+*.keystore
 
-# IDE
+# IDE, OS, logs & local tooling
 .idea/
 *.iml
 .vscode/
+*.code-workspace
 *.log
-pboppt.code-workspace
-
-# OS
 .DS_Store
 Thumbs.db
+skills-lock.json
+**/skills-lock.json
 
-# Env
+# Environment & credentials
 .env
 *.env
+!.env.example

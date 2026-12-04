@@ -108,7 +108,7 @@ fun ProfilScreen(
         ) {
             Text("Informasi Akun", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
 
-            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard)) {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = DarkCard)) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     // Email (read-only)
                     InfoRow(Icons.Filled.Email, "Email", email, GopayBlueSoft, Color(0xFF60A5FA))
