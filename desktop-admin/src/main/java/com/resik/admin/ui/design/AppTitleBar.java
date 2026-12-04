@@ -17,9 +17,9 @@ import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 
 /**
- * Unified frameless titlebar (42px height) that merges the OS window chrome,
- * brand identity, live workspace context/status, quick actions, and
- * minimize/maximize/close buttons into a single dark bar.
+ * Minimal unified frameless titlebar (44px height) combining brand mark, workspace
+ * breadcrumb, optional utility pills, dark/light theme toggle, drag region, and
+ * native-feel minimize/maximize/close window controls.
  */
 public final class AppTitleBar extends HBox {
 
@@ -29,6 +29,7 @@ public final class AppTitleBar extends HBox {
     private final HBox rightActions = new HBox(6);
     private final HBox winControls = new HBox(2);
 
+    private final Button themeBtn;
     private final Button minBtn;
     private final Button maxBtn;
     private final Button closeBtn;
@@ -40,11 +41,11 @@ public final class AppTitleBar extends HBox {
 
     public AppTitleBar() {
         setAlignment(Pos.CENTER_LEFT);
-        setMinHeight(42);
-        setPrefHeight(42);
-        setMaxHeight(42);
+        setMinHeight(44);
+        setPrefHeight(44);
+        setMaxHeight(44);
         setMaxWidth(Double.MAX_VALUE);
-        setPadding(new Insets(0, 8, 0, 14));
+        setPadding(new Insets(0, 10, 0, 16));
         getStyleClass().add("app-titlebar");
 
         leftBox.setAlignment(Pos.CENTER_LEFT);
@@ -52,7 +53,6 @@ public final class AppTitleBar extends HBox {
         rightActions.setAlignment(Pos.CENTER_RIGHT);
         winControls.setAlignment(Pos.CENTER_RIGHT);
 
-        // Brand mark + title
         StackPane brandMark = new StackPane();
         brandMark.setMinSize(22, 22);
         brandMark.setPrefSize(22, 22);
@@ -76,7 +76,6 @@ public final class AppTitleBar extends HBox {
 
         leftBox.getChildren().addAll(brandMark, brandTitle, contextBox);
 
-        // Live status pill (compact 26px height, centered vertically in 42px bar)
         statusPill.setAlignment(Pos.CENTER);
         statusPill.setPadding(new Insets(0, 10, 0, 9));
         statusPill.setMinHeight(26);
@@ -88,28 +87,44 @@ public final class AppTitleBar extends HBox {
         statusPill.setVisible(false);
         statusPill.setManaged(false);
 
-        // Page context badge (hidden until setPageTitle is called)
         pageBadge.getStyleClass().add("titlebar-page-label");
         pageBadge.setVisible(false);
         pageBadge.setManaged(false);
 
-        // Drag region fills all available horizontal space
         dragRegion.setMinWidth(24);
         dragRegion.setMaxHeight(Double.MAX_VALUE);
         HBox.setHgrow(dragRegion, Priority.ALWAYS);
 
-        // Window control buttons (Minimize, Maximize/Restore, Close)
+        // Dark / Light mode icon button
+        themeBtn = new Button();
+        themeBtn.setMinSize(28, 28);
+        themeBtn.setPrefSize(28, 28);
+        themeBtn.setMaxSize(28, 28);
+        themeBtn.setFocusTraversable(false);
+        themeBtn.getStyleClass().add("titlebar-icon-btn");
+        syncThemeIcon();
+        themeBtn.setOnAction(e -> Theme.toggleDarkMode());
+        Theme.darkModeProperty().addListener((obs, oldV, newV) -> syncThemeIcon());
+
+        // Window controls (Minimize, Maximize/Restore, Close)
         minBtn = winButton(Icon.MINIMIZE, "Minimize", false);
         maxBtn = winButton(Icon.MAXIMIZE, "Maximize", false);
         closeBtn = winButton(Icon.CLOSE, "Tutup", true);
         winControls.getChildren().addAll(minBtn, maxBtn, closeBtn);
-        winControls.setPadding(new Insets(0, 0, 0, 4));
+        winControls.setPadding(new Insets(0, 0, 0, 2));
 
-        getChildren().addAll(leftBox, dragRegion, rightActions, statusPill, winControls);
-        setSpacing(8);
+        getChildren().addAll(leftBox, dragRegion, rightActions, statusPill, themeBtn, winControls);
+        setSpacing(6);
     }
 
-    /** Wires drag, double-click maximize, and minimize/maximize/close actions to a Stage. */
+    private void syncThemeIcon() {
+        boolean dark = Theme.isDarkMode();
+        Node ic = (dark ? Icon.SUN : Icon.MOON).node(14.5, null, 1.85);
+        ic.getStyleClass().add("win-btn-icon");
+        themeBtn.setGraphic(ic);
+        themeBtn.setTooltip(new Tooltip(dark ? "Ubah ke Mode Terang" : "Ubah ke Mode Gelap"));
+    }
+
     public void bindStage(Stage stage) {
         WindowChrome chrome = WindowChrome.of(stage);
         chrome.installDrag(leftBox);
@@ -128,22 +143,18 @@ public final class AppTitleBar extends HBox {
         chrome.maximizedProperty().addListener((obs, oldV, newV) -> syncMaxIcon.run());
     }
 
-    /** Adds a subtle workspace context pill (e.g. role badge) next to the brand name. */
     public AppTitleBar setWorkspaceContext(String roleText) {
         contextBox.getChildren().clear();
         if (roleText != null && !roleText.isBlank()) {
             Label dot = new Label("·");
-            dot.setStyle("-fx-text-fill: #52525B; -fx-font-size: 13px; -fx-font-weight: 700;");
-
+            dot.getStyleClass().add("titlebar-sep");
             Label rolePill = new Label(roleText);
             rolePill.getStyleClass().add("titlebar-role-pill");
-
             contextBox.getChildren().addAll(dot, rolePill, pageBadge);
         }
         return this;
     }
 
-    /** Updates the current section label shown subtly beside the role pill. */
     public void setPageTitle(String title) {
         if (title == null || title.isBlank()) {
             pageBadge.setVisible(false);
@@ -155,7 +166,6 @@ public final class AppTitleBar extends HBox {
         pageBadge.setManaged(true);
     }
 
-    /** Updates the live connection status pill on the right side of the titlebar. */
     public void setStatus(String text, boolean online) {
         if (text == null || text.isBlank()) {
             statusPill.setVisible(false);
@@ -168,13 +178,11 @@ public final class AppTitleBar extends HBox {
         statusPill.setManaged(true);
     }
 
-    /** Adds a compact control (such as quick chat pill or refresh button) to the right utility area. */
     public AppTitleBar addRightAction(Node node) {
         rightActions.getChildren().add(node);
         return this;
     }
 
-    /** Toggles compact mode for narrow window widths to prevent titlebar crowding. */
     public void setCompact(boolean compact) {
         pageBadge.setVisible(!compact && pageBadge.getText() != null && !pageBadge.getText().isBlank());
         pageBadge.setManaged(pageBadge.isVisible());
@@ -186,9 +194,9 @@ public final class AppTitleBar extends HBox {
     private static Button winButton(Icon icon, String tooltip, boolean isClose) {
         Button btn = new Button();
         btn.setGraphic(winIcon(icon, icon == Icon.MAXIMIZE ? 11.5 : 12.5));
-        btn.setMinSize(32, 28);
-        btn.setPrefSize(32, 28);
-        btn.setMaxSize(32, 28);
+        btn.setMinSize(30, 28);
+        btn.setPrefSize(30, 28);
+        btn.setMaxSize(30, 28);
         btn.setFocusTraversable(false);
         btn.getStyleClass().add("win-btn");
         if (isClose) btn.getStyleClass().add("win-btn-close");

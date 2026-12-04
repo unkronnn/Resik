@@ -99,7 +99,7 @@ class PenjemputanServiceTest {
     }
 
     @Test
-    void batalkanTransaksi_voidAtomikMembalikSaldoPoinDanStatus() {
+    void batalkanTransaksi_membalikSaldoPoinDanStatus() {
         Masyarakat warga = new Masyarakat();
         warga.setId(10L);
         warga.setNama("Siti");

@@ -1309,9 +1309,9 @@ function voidSelectedPickup() {
   if (!p) return;
   if (p.status === 'DIBATALKAN') return showToast('Penjemputan #' + String(p.id).padStart(3, '0') + ' sudah dibatalkan');
   p.status = 'DIBATALKAN';
-  addAudit('VOID', 'Void atomik penjemputan #' + String(p.id).padStart(3, '0') + ' (saldo & poin dibalik)');
+  addAudit('VOID', 'Pembatalan penjemputan #' + String(p.id).padStart(3, '0') + ' (saldo & poin dibalik)');
   renderPage();
-  showToast('Void atomik #' + String(p.id).padStart(3, '0') + ' berhasil & tercatat di Audit Log');
+  showToast('Pembatalan transaksi #' + String(p.id).padStart(3, '0') + ' berhasil & tercatat di Audit Log');
 }
 
 function viewPenjemputan() {

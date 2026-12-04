@@ -27,9 +27,9 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
-import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
@@ -88,6 +88,7 @@ public class DashboardView {
     private final AppTitleBar titleBar;
     private final ObservableList<Penjemputan> penjemputanData = FXCollections.observableArrayList();
     private String leaderboardPeriod = "Bulanan";
+    private String penjemputanFilter = "Semua";
     private String sampahFilter = "Semua";
     private String eduFilter = "Semua";
     private String dompetMode = "Masyarakat";
@@ -134,6 +135,7 @@ public class DashboardView {
     public DashboardView(Stage stage) {
         view = new VBox(0);
         view.getStyleClass().add("app-window");
+        Theme.bindRoot(view);
 
         titleBar = createTitleBar(stage);
 
@@ -173,10 +175,23 @@ public class DashboardView {
 
         String initStatus = AppConfig.DEMO_MODE ? "Mode Demo" : "Online · VPS";
         sidebar.setStatus(initStatus, true);
-        titleBar.setStatus(initStatus, true);
+        syncSidebarBadges();
         showDashboard();
         loadInitialDataAsync();
         startGlobalChatSync();
+    }
+
+    private void syncSidebarBadges() {
+        int totalPickups = penjemputanData.size();
+        int users = totalUserCount > 0 ? totalUserCount : DummyData.getStats().getOrDefault("TOTAL_USER", 0);
+        int pendingVerif = 0;
+        for (String[] row : verifBankRows) {
+            if (row.length > 5 && "MENUNGGU".equalsIgnoreCase(row[5])) pendingVerif++;
+        }
+        sidebar.setTelemetryCounts(totalPickups, users);
+        sidebar.setBadge("penjemputan", totalPickups > 0 ? String.valueOf(totalPickups) : null, false);
+        sidebar.setBadge("chat", unreadChat > 0 ? String.valueOf(unreadChat) : null, unreadChat > 0);
+        sidebar.setBadge("verifikasi", pendingVerif > 0 ? String.valueOf(pendingVerif) : null, false);
     }
 
     private void loadInitialDataAsync() {
@@ -208,12 +223,11 @@ public class DashboardView {
                 penjemputanData.setAll(finalList);
                 if (AppConfig.DEMO_MODE) {
                     sidebar.setStatus("Mode Demo", true);
-                    titleBar.setStatus("Mode Demo", true);
                 } else {
                     String st = isOnline ? "Online · VPS" : "Offline · Fallback";
                     sidebar.setStatus(st, isOnline);
-                    titleBar.setStatus(st, isOnline);
                 }
+                syncSidebarBadges();
                 if ("dashboard".equals(sidebar.activeId())) {
                     showDashboard();
                 }
@@ -277,7 +291,7 @@ public class DashboardView {
         }
         sb.addItem("profil", "Profil", Icon.PROFIL, this::showProfil);
 
-        sb.setProfile(AppConfig.userName, AppConfig.userRole);
+        sb.setProfile(AppConfig.userName, AppConfig.userRole, AppConfig.userId);
         sb.setOnProfileClick(() -> { sb.select("profil"); showProfil(); });
         sb.setOnLogoutClick(this::logout);
         sb.select("dashboard");
@@ -316,7 +330,7 @@ public class DashboardView {
         pill.setOnMouseClicked(e -> showChatPopup());
 
         Label text = new Label("Pesan");
-        text.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #E4E4E7;");
+        text.getStyleClass().add("titlebar-chat-label");
 
         Circle dot = new Circle(7.5, Color.web("#006FEE"));
         chatUnreadLabel = new Label(String.valueOf(unreadChat));
@@ -372,7 +386,10 @@ public class DashboardView {
         double w = Math.min(1080, Math.max(820, vb.getWidth() - 100));
         double h = Math.min(680, Math.max(580, vb.getHeight() - 100));
 
-        Scene scene = new Scene(loginView.getView(), w, h, Color.web("#0C0C0E"));
+        Scene scene = new Scene(loginView.getView(), w, h,
+                Color.web(Theme.isDarkMode() ? Theme.CANVAS_TOP : Theme.CANVAS_LIGHT));
+        Theme.darkModeProperty().addListener((obs, o, dark) ->
+                scene.setFill(Color.web(dark ? Theme.CANVAS_TOP : Theme.CANVAS_LIGHT)));
         var css = getClass().getResource("/style.css");
         if (css != null) scene.getStylesheets().add(css.toExternalForm());
 
@@ -405,20 +422,13 @@ public class DashboardView {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Dashboard");
 
-        PageHeader header = new PageHeader("Dashboard", "Ringkasan operasional bank sampah", todayLabel());
-        HBox.setHgrow(header, Priority.ALWAYS);
-        header.setMinWidth(0);
-
-        FlowPane headerActions = Ui.toolbar(
+        PageHeader header = new PageHeader("Dashboard", "Ringkasan operasional bank sampah secara real-time", todayLabel());
+        contentArea.getChildren().add(Ui.pageHeaderRow(
+                header,
                 Ui.button("Muat Ulang", "btn-secondary", e -> loadInitialDataAsync()),
-                Ui.button("Penjemputan", "btn-primary", e -> { sidebar.select("penjemputan"); showPenjemputan(); })
-        );
-        headerActions.setAlignment(Pos.CENTER_RIGHT);
-
-        HBox headerRow = new HBox(16, header, headerActions);
-        headerRow.setAlignment(Pos.CENTER_LEFT);
-        headerRow.setMinWidth(0);
-        contentArea.getChildren().add(headerRow);
+                Ui.button("Laporan", "btn-secondary", e -> { sidebar.select("laporan"); showLaporanHarian(); }),
+                Ui.button("+ Penjemputan", "btn-primary", e -> { sidebar.select("penjemputan"); showPenjemputan(); })
+        ));
 
         int countMenunggu = 0, countDijadwalkan = 0, countSelesai = 0;
         for (Penjemputan p : penjemputanData) {
@@ -430,23 +440,32 @@ public class DashboardView {
         int userDisplayCount = totalUserCount > 0 ? totalUserCount : DummyData.getStats().getOrDefault("TOTAL_USER", 0);
 
         StatCard menunggu = new StatCard("Menunggu", String.valueOf(countMenunggu), Icon.PICKUP, Theme.TINT_AMBER);
-        menunggu.setHint("butuh penjadwalan");
+        menunggu.setPill("Antrean", false);
+        menunggu.setHint("butuh penjadwalan petugas");
+
         StatCard dijadwalkan = new StatCard("Dijadwalkan", String.valueOf(countDijadwalkan), Icon.TIMBANG, Theme.TINT_BLUE);
-        dijadwalkan.setHint("siap dijemput");
-        StatCard selesai = new StatCard("Selesai", String.valueOf(countSelesai), Icon.SAMPAH, Theme.TINT_GREEN);
-        selesai.setHint("setoran berhasil");
-        StatCard totalUser = new StatCard("Total User", String.valueOf(userDisplayCount), Icon.USERS, Theme.TINT_VIOLET);
-        totalUser.setHint("masyarakat aktif");
+        dijadwalkan.setPill("Aktif", false);
+        dijadwalkan.setHint("siap dijemput di lapangan");
+
+        StatCard selesai = new StatCard("Setoran Selesai", String.valueOf(countSelesai), Icon.SAMPAH, Theme.TINT_GREEN);
+        selesai.setPill("Semua Unit", true);
+        selesai.setHint(countSelesai > 0 ? "+" + countSelesai + " terverifikasi & dibayar" : "siap menerima setoran", countSelesai > 0);
+        selesai.setSparkline(new double[]{2, 3, 2.8, 4.2, 5.1, 6.4, Math.max(7.2, countSelesai + 2)}, Theme.TINT_GREEN);
+
+        StatCard totalUser = new StatCard("Pengguna Terdaftar", String.valueOf(userDisplayCount), Icon.USERS, Theme.TINT_VIOLET);
+        totalUser.setPill("Aktif", false);
+        totalUser.setHint("masyarakat & petugas aktif");
 
         GridPane statsGrid = Ui.responsiveGrid(
                 List.of(menunggu, dijadwalkan, selesai, totalUser),
-                contentArea.widthProperty(), 840, 480);
+                contentArea.widthProperty(), 860, 480);
         contentArea.getChildren().add(statsGrid);
 
+        // ===== Middle 60/40 Split: Gradient AreaChart + Recessed Live Activity Feed =====
         VBox chartBox = Ui.card();
         HBox chartHead = new HBox(12);
         chartHead.setAlignment(Pos.CENTER_LEFT);
-        VBox chartTitleBox = Ui.cardHeader("Tren Setoran per Kategori", "Pilih rentang waktu untuk melihat tren setoran.");
+        VBox chartTitleBox = Ui.cardHeader("Tren Setoran per Kategori", "Akumulasi setoran sampah di seluruh unit bank sampah");
         HBox.setHgrow(chartTitleBox, Priority.ALWAYS);
 
         HBox rangePill = new HBox(2);
@@ -465,56 +484,123 @@ public class DashboardView {
         chartHead.getChildren().addAll(chartTitleBox, rangePill);
         chartBox.getChildren().add(chartHead);
 
-        LineChart<String, Number> categoryChart = createCategoryLineChart();
-        categoryChart.setPrefHeight(260);
-        categoryChart.setMinHeight(220);
+        AreaChart<String, Number> categoryChart = createCategoryAreaChart();
+        categoryChart.setPrefHeight(248);
+        categoryChart.setMinHeight(210);
         VBox.setVgrow(categoryChart, Priority.ALWAYS);
         chartBox.getChildren().add(categoryChart);
+
+        FlowPane legendRow = Ui.toolbar(
+                Ui.chartLegendChip("Organik", Color.web("#17C964")),
+                Ui.chartLegendChip("Anorganik", Color.web("#3B82F6")),
+                Ui.chartLegendChip("B3", Color.web("#F59E0B")),
+                Ui.chartLegendChip("Residu", Color.web("#8B5CF6"))
+        );
+        chartBox.getChildren().add(legendRow);
 
         VBox recentBox = Ui.card();
         HBox recentHead = new HBox(12);
         recentHead.setAlignment(Pos.CENTER_LEFT);
-        VBox recentTitle = Ui.cardHeader("Penjemputan Terbaru", "Permintaan penjemputan terbaru dari masyarakat.");
+        VBox recentTitle = Ui.cardHeader("Aktivitas Penjemputan", "Permintaan terbaru & perubahan status operasional");
         HBox.setHgrow(recentTitle, Priority.ALWAYS);
         Button seeAllBtn = Ui.button("Semua", "btn-secondary", e -> { sidebar.select("penjemputan"); showPenjemputan(); });
-        seeAllBtn.setStyle("-fx-padding: 5 12; -fx-font-size: 11.5px;");
+        seeAllBtn.setStyle("-fx-padding: 5 13; -fx-font-size: 11.5px;");
         recentHead.getChildren().addAll(recentTitle, seeAllBtn);
         recentBox.getChildren().add(recentHead);
 
-        VBox list = new VBox(8);
+        VBox feedWell = new VBox(4);
+        feedWell.setPadding(new Insets(10));
+        feedWell.getStyleClass().add("feed-well");
+        VBox.setVgrow(feedWell, Priority.ALWAYS);
+
         int limit = Math.min(penjemputanData.size(), 6);
         for (int i = 0; i < limit; i++) {
             Penjemputan p = penjemputanData.get(i);
-            HBox row = Ui.rowCard(12);
+            HBox row = new HBox(10);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("feed-row");
+
             Label idL = new Label("#" + String.format("%03d", p.getId()));
             idL.setMinWidth(Region.USE_PREF_SIZE);
-            idL.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
+            idL.getStyleClass().addAll("mono-text", "label-subtle");
+
+            Label statusBadge = Ui.statusBadge(p.getStatus());
+
             VBox ab = new VBox(2);
             ab.setMinWidth(0);
             HBox.setHgrow(ab, Priority.ALWAYS);
             Label al = new Label(p.getAlamat() != null ? p.getAlamat() : "-");
             al.setMinWidth(0);
             al.setMaxWidth(Double.MAX_VALUE);
-            al.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
+            al.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 600;");
             Label cl = new Label((p.getTanggalJemput() != null ? p.getTanggalJemput() + " · " : "")
                     + (p.getCatatan() != null ? p.getCatatan() : ""));
             cl.setMinWidth(0);
             cl.setMaxWidth(Double.MAX_VALUE);
-            cl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
+            cl.getStyleClass().add("label-subtle");
             ab.getChildren().addAll(al, cl);
-            Label statusBadge = Ui.statusBadge(p.getStatus());
-            row.getChildren().addAll(idL, ab, statusBadge);
-            row.setStyle("-fx-cursor: hand;");
-            row.setOnMouseClicked(e -> showPenjemputanDetail(p));
-            list.getChildren().add(row);
-        }
-        if (list.getChildren().isEmpty()) {
-            list.getChildren().add(new EmptyState("Belum ada penjemputan", "Permintaan penjemputan akan muncul di sini."));
-        }
-        recentBox.getChildren().add(list);
 
-        GridPane twoCol = Ui.responsiveSplit(chartBox, recentBox, contentArea.widthProperty(), 860, 58.0);
+            row.getChildren().addAll(idL, statusBadge, ab);
+            row.setOnMouseClicked(e -> showPenjemputanDetail(p));
+            feedWell.getChildren().add(row);
+        }
+        if (feedWell.getChildren().isEmpty()) {
+            feedWell.getChildren().add(new EmptyState("Belum ada aktivitas", "Permintaan penjemputan terbaru akan muncul di sini."));
+        }
+        recentBox.getChildren().add(feedWell);
+
+        GridPane twoCol = Ui.responsiveSplit(chartBox, recentBox, contentArea.widthProperty(), 880, 58.0);
         contentArea.getChildren().add(twoCol);
+
+        // ===== Lower 3-Column Bento Section: Active Bank Sampah Units =====
+        VBox unitsCard = Ui.card();
+        HBox unitsHead = new HBox(12);
+        unitsHead.setAlignment(Pos.CENTER_LEFT);
+        VBox unitsTitle = Ui.cardHeader("Unit Bank Sampah Aktif", "Status operasional, kapasitas harian, dan komisi cabang terdaftar");
+        HBox.setHgrow(unitsTitle, Priority.ALWAYS);
+        Button manageUnitsBtn = Ui.button("Kelola Unit", "btn-secondary", e -> { sidebar.select("bankmanage"); showManajemenBank(); });
+        manageUnitsBtn.setStyle("-fx-padding: 5 13; -fx-font-size: 11.5px;");
+        unitsHead.getChildren().addAll(unitsTitle, manageUnitsBtn);
+        unitsCard.getChildren().add(unitsHead);
+
+        List<VBox> unitCards = new ArrayList<>();
+        for (String[] row : bankManageRows) {
+            VBox unit = new VBox(12);
+            unit.setPadding(new Insets(14, 16, 14, 16));
+            unit.getStyleClass().add("row-card");
+            unit.setStyle("-fx-cursor: hand;");
+            unit.setOnMouseClicked(e -> { sidebar.select("bankmanage"); showManajemenBank(); });
+
+            HBox top = new HBox(8);
+            top.setAlignment(Pos.CENTER_LEFT);
+            Label nameL = new Label(row[0]);
+            nameL.setMinWidth(0);
+            HBox.setHgrow(nameL, Priority.ALWAYS);
+            nameL.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: -resik-text;");
+            Label stBadge = Ui.statusBadge(row[4]);
+            top.getChildren().addAll(nameL, stBadge);
+
+            HBox metaRow = new HBox(16);
+            metaRow.setAlignment(Pos.CENTER_LEFT);
+            VBox capCol = new VBox(2, Ui.subtle("Kapasitas / Hari"), boldMono(row[2] + " pickup"));
+            VBox ratCol = new VBox(2, Ui.subtle("Rating"), boldMono("★ " + row[1]));
+            VBox comCol = new VBox(2, Ui.subtle("Komisi"), boldMono(row[3]));
+            HBox.setHgrow(capCol, Priority.ALWAYS);
+            HBox.setHgrow(ratCol, Priority.ALWAYS);
+            metaRow.getChildren().addAll(capCol, ratCol, comCol);
+
+            unit.getChildren().addAll(top, metaRow);
+            unitCards.add(unit);
+        }
+        unitsCard.getChildren().add(Ui.responsiveThreeCol(unitCards, contentArea.widthProperty()));
+        contentArea.getChildren().add(unitsCard);
+    }
+
+    private static Label boldMono(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("mono-text");
+        l.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 700; -fx-text-fill: -resik-text;");
+        return l;
     }
 
     /* ---------------- PENJEMPUTAN ---------------- */
@@ -522,13 +608,29 @@ public class DashboardView {
     private void showPenjemputan() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Penjemputan");
-        contentArea.getChildren().add(pageHeader("Manajemen Penjemputan", "Pilih penjemputan, tugaskan petugas, dan perbarui status."));
 
         TableView<Penjemputan> table = styledTable();
-        table.setItems(penjemputanData);
 
-        FlowPane actionBar = Ui.toolbar();
-        actionBar.getChildren().add(Ui.button("Tambah Penjemputan", "btn-primary", e -> {
+        TextField searchField = Ui.searchField("Cari alamat, status, atau catatan...");
+
+        Runnable applyFilter = () -> {
+            String q = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase();
+            ObservableList<Penjemputan> filtered = FXCollections.observableArrayList();
+            for (Penjemputan p : penjemputanData) {
+                boolean statusMatch = "Semua".equalsIgnoreCase(penjemputanFilter)
+                        || (p.getStatus() != null && p.getStatus().equalsIgnoreCase(penjemputanFilter));
+                boolean queryMatch = q.isEmpty()
+                        || (p.getAlamat() != null && p.getAlamat().toLowerCase().contains(q))
+                        || (p.getStatus() != null && p.getStatus().toLowerCase().contains(q))
+                        || (p.getCatatan() != null && p.getCatatan().toLowerCase().contains(q));
+                if (statusMatch && queryMatch) filtered.add(p);
+            }
+            table.setItems(filtered);
+        };
+        searchField.textProperty().addListener((obs, oldVal, newVal) -> applyFilter.run());
+        applyFilter.run();
+
+        Button addBtn = Ui.button("+ Tambah Penjemputan", "btn-primary", e -> {
             CrudDialog.showForm("Tambah Penjemputan", "Simpan",
                     List.of(
                             new CrudDialog.FormField("kategori", "Kategori (ORGANIK/ANORGANIK/B3/RESIDU)", "ORGANIK"),
@@ -596,7 +698,28 @@ public class DashboardView {
                     }
                 }, "create-penjemputan").start();
             });
-        }));
+        });
+
+        Button refreshBtn = Ui.button("Refresh", "btn-secondary", e -> {
+            if (AppConfig.DEMO_MODE) {
+                showPenjemputan();
+                return;
+            }
+            new Thread(() -> {
+                List<Penjemputan> list = ApiService.getPenjemputan();
+                javafx.application.Platform.runLater(() -> {
+                    if (!list.isEmpty()) penjemputanData.setAll(list);
+                    syncSidebarBadges();
+                    showPenjemputan();
+                });
+            }, "refresh-penjemputan").start();
+        });
+
+        contentArea.getChildren().add(Ui.pageHeaderRow(
+                pageHeader("Manajemen Penjemputan", "Pilih penjemputan, tugaskan petugas, dan perbarui status operasional."),
+                refreshBtn, addBtn));
+
+        FlowPane actionBar = Ui.toolbar();
         actionBar.getChildren().add(Ui.button("Tugaskan Petugas", "btn-secondary", e -> {
             Penjemputan sel = table.getSelectionModel().getSelectedItem();
             if (sel != null && ("MENUNGGU".equals(sel.getStatus()) || "DIJADWALKAN".equals(sel.getStatus()))) {
@@ -687,7 +810,7 @@ public class DashboardView {
                 sel.setStatus("DIBATALKAN");
                 recordAudit("VOID", "Void penjemputan #" + sel.getId());
                 table.refresh();
-                CrudDialog.showInfo("Berhasil", "Penjemputan #" + sel.getId() + " dibatalkan (void atomik).");
+                CrudDialog.showInfo("Berhasil", "Penjemputan #" + sel.getId() + " berhasil dibatalkan.");
                 return;
             }
             new Thread(() -> {
@@ -697,7 +820,7 @@ public class DashboardView {
                         sel.setStatus(updated != null && updated.getStatus() != null ? updated.getStatus() : "DIBATALKAN");
                         recordAudit("VOID", "Void transaksi penjemputan #" + sel.getId());
                         table.refresh();
-                        CrudDialog.showInfo("Berhasil", "Void atomik #" + sel.getId() + " berhasil di server.");
+                        CrudDialog.showInfo("Berhasil", "Pembatalan transaksi #" + sel.getId() + " berhasil di server.");
                     });
                 } catch (Exception ex) {
                     javafx.application.Platform.runLater(() ->
@@ -705,68 +828,48 @@ public class DashboardView {
                 }
             }, "void-penjemputan").start();
         }));
-        actionBar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> {
-            if (AppConfig.DEMO_MODE) {
+
+        // Segmented status filter bar inside table card
+        HBox statusSeg = new HBox(2);
+        statusSeg.setAlignment(Pos.CENTER_LEFT);
+        statusSeg.getStyleClass().add("segmented-pill");
+        for (String st : new String[]{"Semua", "MENUNGGU", "DIJADWALKAN", "DIPROSES", "SELESAI", "DIBATALKAN"}) {
+            String label = "Semua".equals(st) ? "Semua"
+                    : st.substring(0, 1) + st.substring(1).toLowerCase();
+            Button b = new Button(label);
+            b.getStyleClass().add("seg-btn");
+            if (st.equalsIgnoreCase(penjemputanFilter)) b.getStyleClass().add("seg-btn-active");
+            b.setOnAction(ev -> {
+                penjemputanFilter = st;
                 showPenjemputan();
-                return;
-            }
-            new Thread(() -> {
-                List<Penjemputan> list = ApiService.getPenjemputan();
-                javafx.application.Platform.runLater(() -> {
-                    if (!list.isEmpty()) penjemputanData.setAll(list);
-                    showPenjemputan();
-                });
-            }, "refresh-penjemputan").start();
-        }));
-        contentArea.getChildren().add(actionBar);
-
-        TextField searchField = Ui.textField("Cari alamat, status, atau catatan...");
-        searchField.setPrefWidth(340);
-        searchField.setMaxWidth(460);
-        searchField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal == null || newVal.isEmpty()) {
-                table.setItems(penjemputanData);
-            } else {
-                ObservableList<Penjemputan> filtered = FXCollections.observableArrayList();
-                for (Penjemputan p : penjemputanData) {
-                    if ((p.getAlamat() != null && p.getAlamat().toLowerCase().contains(newVal.toLowerCase())) ||
-                        (p.getStatus() != null && p.getStatus().toLowerCase().contains(newVal.toLowerCase())) ||
-                        (p.getCatatan() != null && p.getCatatan().toLowerCase().contains(newVal.toLowerCase()))) {
-                        filtered.add(p);
-                    }
-                }
-                table.setItems(filtered);
-            }
-        });
-
-        int menunggu = 0, dijadwalkan = 0, diproses = 0, selesai = 0;
-        for (Penjemputan p : penjemputanData) {
-            if ("MENUNGGU".equals(p.getStatus())) menunggu++;
-            else if ("DIJADWALKAN".equals(p.getStatus())) dijadwalkan++;
-            else if ("DIPROSES".equals(p.getStatus())) diproses++;
-            else if ("SELESAI".equals(p.getStatus())) selesai++;
+            });
+            statusSeg.getChildren().add(b);
         }
-        FlowPane counts = Ui.toolbar(
-                countChip("#F59E0B", menunggu + " Menunggu"),
-                countChip("#3B82F6", dijadwalkan + " Dijadwalkan"),
-                countChip("#8B5CF6", diproses + " Diproses"),
-                countChip("#17C964", selesai + " Selesai")
-        );
-        FlowPane filterRow = Ui.toolbar(searchField, counts);
-        filterRow.setHgap(16);
-        contentArea.getChildren().add(filterRow);
+
+        VBox subTools = new VBox(10, Ui.toolbar(searchField, statusSeg), actionBar);
 
         TableColumn<Penjemputan, String> c1 = new TableColumn<>("ID");
-        c1.setCellValueFactory(d -> new SimpleStringProperty(String.format("%03d", d.getValue().getId())));
+        c1.setCellValueFactory(d -> new SimpleStringProperty("#" + String.format("%03d", d.getValue().getId())));
+        Ui.monoColumn(c1, true);
+        c1.setMaxWidth(74);
+        c1.setMinWidth(64);
         TableColumn<Penjemputan, String> c2 = new TableColumn<>("Alamat");
         c2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAlamat()));
+        c2.setMinWidth(180);
         TableColumn<Penjemputan, String> c3 = new TableColumn<>("Tanggal");
         c3.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTanggalJemput() != null ? d.getValue().getTanggalJemput().toString() : "-"));
+        Ui.monoColumn(c3, false);
+        c3.setMaxWidth(116);
         TableColumn<Penjemputan, String> c4 = new TableColumn<>("Waktu");
         c4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getWaktuJemput()));
+        Ui.monoColumn(c4, false);
+        c4.setMaxWidth(112);
         TableColumn<Penjemputan, String> c5 = new TableColumn<>("Status");
         c5.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getStatus()));
+        Ui.statusColumn(c5);
+        c5.setMaxWidth(134);
         TableColumn<Penjemputan, String> cPetugas = new TableColumn<>("Petugas");
+        cPetugas.setMaxWidth(120);
         cPetugas.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().getPetugas() != null && d.getValue().getPetugas().getNama() != null
                         ? d.getValue().getPetugas().getNama() : "-"));
@@ -774,7 +877,13 @@ public class DashboardView {
         c6.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getCatatan()));
         table.getColumns().addAll(c1, c2, c3, c4, c5, cPetugas, c6);
 
-        contentArea.getChildren().add(table);
+        int totalRows = penjemputanData.size();
+        contentArea.getChildren().add(Ui.tableCard(
+                "Daftar Penjemputan",
+                totalRows + " permintaan tercatat · klik baris lalu pilih aksi di toolbar",
+                Ui.badge(totalRows + " Total", Theme.neutral()),
+                subTools,
+                table));
     }
 
     /** Opens a glass dialog with the full pickup detail, order list and a Google Maps action. */
@@ -801,7 +910,7 @@ public class DashboardView {
 
         VBox mapCard = new VBox(8);
         mapCard.setPadding(new Insets(12));
-        mapCard.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 16; -fx-border-color: " + Theme.BORDER + "; -fx-border-radius: 16;");
+        mapCard.setStyle("-fx-background-color: -resik-surface-2; -fx-background-radius: 16; -fx-border-color: " + Theme.BORDER + "; -fx-border-radius: 16;");
         Label mapTitle = new Label("Lokasi penjemputan");
         mapTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
         Label mapHint = new Label("Lihat titik alamat di Google Maps");
@@ -931,15 +1040,14 @@ public class DashboardView {
         return total;
     }
 
-    /** Builds a multi-line chart for setoran per category derived from penjemputanData. */
-    private LineChart<String, Number> createCategoryLineChart() {
+    /** Builds a smooth gradient AreaChart for setoran per category derived from penjemputanData. */
+    private AreaChart<String, Number> createCategoryAreaChart() {
         CategoryAxis xAxis = new CategoryAxis();
         NumberAxis yAxis = new NumberAxis();
-        yAxis.setLabel("Setoran");
-        LineChart<String, Number> chart = new LineChart<>(xAxis, yAxis);
-        chart.setLegendVisible(true);
+        AreaChart<String, Number> chart = new AreaChart<>(xAxis, yAxis);
+        chart.setLegendVisible(false);
         chart.setAnimated(false);
-        chart.setCreateSymbols(true);
+        chart.setCreateSymbols(false);
         chart.getStyleClass().add("glass-chart");
 
         String[] categories = {"ORGANIK", "ANORGANIK", "B3", "RESIDU"};
@@ -1051,7 +1159,6 @@ public class DashboardView {
     private void showSampah() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Data Sampah");
-        contentArea.getChildren().add(pageHeader("Data Sampah", "Kelola jenis sampah dan harga per kilogram (VPS)."));
 
         List<Sampah> all = ApiService.getSampah();
         if (all.isEmpty()) all = DummyData.getSampahList();
@@ -1061,8 +1168,7 @@ public class DashboardView {
         TableView<Sampah> table = styledTable();
         table.setItems(FXCollections.observableArrayList(filtered));
 
-        FlowPane bar = Ui.toolbar();
-        bar.getChildren().add(Ui.button("Tambah Sampah", "btn-primary", e -> {
+        Button addBtn = Ui.button("+ Tambah Sampah", "btn-primary", e -> {
             CrudDialog.showForm("Tambah Jenis Sampah", "Simpan",
                     List.of(
                             new CrudDialog.FormField("nama", "Nama Sampah", "Contoh: Botol Plastik"),
@@ -1085,50 +1191,62 @@ public class DashboardView {
                     CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
                 }
             });
-        }));
-        bar.getChildren().add(Ui.button("Edit", "btn-secondary", e -> {
-            Sampah sel = table.getSelectionModel().getSelectedItem();
-            if (sel == null) {
-                CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
-                return;
-            }
-            editSampah(sel);
-        }));
-        bar.getChildren().add(Ui.button("Hapus", "btn-danger-ghost", e -> {
-            Sampah sel = table.getSelectionModel().getSelectedItem();
-            if (sel == null) {
-                CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
-                return;
-            }
-            if (!CrudDialog.showDeleteConfirm(sel.getNama())) return;
-            try {
-                ApiService.deleteSampah(sel.getId());
-                showSampah();
-                CrudDialog.showInfo("Berhasil", "Sampah dihapus dari VPS.");
-            } catch (Exception ex) {
-                CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
-            }
-        }));
-        bar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> showSampah()));
-        contentArea.getChildren().add(bar);
+        });
 
-        FlowPane filterBar = Ui.toolbar();
-        String[] categories = {"Semua", "ORGANIK", "ANORGANIK", "B3", "RESIDU"};
-        for (String category : categories) {
-            String variant = category.equals(sampahFilter) ? "btn-primary" : "btn-secondary";
-            filterBar.getChildren().add(Ui.button(category, variant, e -> {
+        contentArea.getChildren().add(Ui.pageHeaderRow(
+                pageHeader("Data Sampah", "Kelola jenis sampah, kategori, dan tarif pembelian per kilogram."),
+                Ui.button("Refresh", "btn-secondary", e -> showSampah()),
+                addBtn));
+
+        HBox catSeg = new HBox(2);
+        catSeg.setAlignment(Pos.CENTER_LEFT);
+        catSeg.getStyleClass().add("segmented-pill");
+        for (String category : new String[]{"Semua", "ORGANIK", "ANORGANIK", "B3", "RESIDU"}) {
+            Button b = new Button(category);
+            b.getStyleClass().add("seg-btn");
+            if (category.equals(sampahFilter)) b.getStyleClass().add("seg-btn-active");
+            b.setOnAction(e -> {
                 sampahFilter = category;
                 showSampah();
-            }));
+            });
+            catSeg.getChildren().add(b);
         }
-        contentArea.getChildren().add(filterBar);
 
-        TableColumn<Sampah, String> c1 = new TableColumn<>("Nama");
+        FlowPane rowActions = Ui.toolbar(
+                catSeg,
+                Ui.button("Edit", "btn-secondary", e -> {
+                    Sampah sel = table.getSelectionModel().getSelectedItem();
+                    if (sel == null) {
+                        CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
+                        return;
+                    }
+                    editSampah(sel);
+                }),
+                Ui.button("Hapus", "btn-danger-ghost", e -> {
+                    Sampah sel = table.getSelectionModel().getSelectedItem();
+                    if (sel == null) {
+                        CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
+                        return;
+                    }
+                    if (!CrudDialog.showDeleteConfirm(sel.getNama())) return;
+                    try {
+                        ApiService.deleteSampah(sel.getId());
+                        showSampah();
+                        CrudDialog.showInfo("Berhasil", "Sampah dihapus dari VPS.");
+                    } catch (Exception ex) {
+                        CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
+                    }
+                })
+        );
+
+        TableColumn<Sampah, String> c1 = new TableColumn<>("Nama Sampah");
         c1.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getNama()));
         TableColumn<Sampah, String> c2 = new TableColumn<>("Kategori");
         c2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getKategori()));
-        TableColumn<Sampah, String> c3 = new TableColumn<>("Harga/kg");
-        c3.setCellValueFactory(d -> new SimpleStringProperty("Rp " + d.getValue().getHargaPerKg()));
+        Ui.statusColumn(c2);
+        TableColumn<Sampah, String> c3 = new TableColumn<>("Harga / kg");
+        c3.setCellValueFactory(d -> new SimpleStringProperty(LaporanService.formatRupiah(d.getValue().getHargaPerKg())));
+        Ui.moneyColumn(c3, true);
         TableColumn<Sampah, String> c4 = new TableColumn<>("Deskripsi");
         c4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getDeskripsi()));
         table.getColumns().addAll(c1, c2, c3, c4);
@@ -1143,7 +1261,12 @@ public class DashboardView {
             return row;
         });
 
-        contentArea.getChildren().add(table);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Katalog Jenis Sampah",
+                filtered.size() + " item ditampilkan · klik ganda baris untuk mengedit",
+                Ui.badge(all.size() + " Jenis", Theme.neutral()),
+                rowActions,
+                table));
     }
 
     private void editSampah(Sampah sel) {
@@ -1526,51 +1649,51 @@ public class DashboardView {
     private void showLaporanHarian() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Laporan Periode");
-        contentArea.getChildren().add(pageHeader(
-                "Laporan Periode & Ekspor",
-                "Filter rentang tanggal, ringkasan agregasi periode, serta ekspor CSV dan PDF (OpenPDF 1.3.30)."));
 
         ComboBox<String> bankCombo = Ui.comboBox();
         bankCombo.setItems(FXCollections.observableArrayList(
                 "Semua Bank Sampah", "Resik Pusat", "Resik Selatan", "Resik Timur", "Resik Barat"));
         bankCombo.setValue(laporanBank);
-        bankCombo.setPrefWidth(200);
+        bankCombo.setPrefWidth(202);
 
         DatePicker txtTglMulai = Ui.datePicker();
         txtTglMulai.setValue(laporanTglMulai);
-        txtTglMulai.setPrefWidth(148);
+        txtTglMulai.setPrefWidth(124);
 
         DatePicker txtTglAkhir = Ui.datePicker();
         txtTglAkhir.setValue(laporanTglAkhir);
-        txtTglAkhir.setPrefWidth(148);
+        txtTglAkhir.setPrefWidth(124);
 
-        Label lblMulai = new Label("Mulai:");
-        lblMulai.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        Label lblAkhir = new Label("Akhir:");
-        lblAkhir.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+        Label lblMulai = Ui.muted("Mulai:");
+        Label lblAkhir = Ui.muted("Akhir:");
 
         Label periodeBadge = Ui.badge(
                 laporanFilterAktif ? "Periode: " + LaporanService.formatPeriode(laporanTglMulai, laporanTglAkhir) : "Periode: Semua Data",
                 Theme.ACCENT, Theme.ACCENT_SOFT, Theme.ACCENT_BORDER);
 
-        StackPane statsHost = new StackPane();
-        statsHost.setMinWidth(0);
-        statsHost.setMaxWidth(Double.MAX_VALUE);
+        StackPane stripHost = new StackPane();
+        stripHost.setMinWidth(0);
+        stripHost.setMaxWidth(Double.MAX_VALUE);
 
         TableView<Penjemputan> table = styledTable();
         TableColumn<Penjemputan, String> tc1 = new TableColumn<>("ID");
         tc1.setCellValueFactory(d -> new SimpleStringProperty(String.format("#%03d", d.getValue().getId())));
+        Ui.monoColumn(tc1, true);
+        tc1.setMaxWidth(82);
         TableColumn<Penjemputan, String> tcTgl = new TableColumn<>("Tanggal");
         tcTgl.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().getTanggalJemput() != null ? d.getValue().getTanggalJemput().toString() : "-"));
+        Ui.monoColumn(tcTgl, false);
         TableColumn<Penjemputan, String> tc2 = new TableColumn<>("Alamat");
         tc2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAlamat()));
         TableColumn<Penjemputan, String> tc3 = new TableColumn<>("Status");
         tc3.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getStatus()));
-        TableColumn<Penjemputan, String> tc4 = new TableColumn<>("Total");
+        Ui.statusColumn(tc3);
+        TableColumn<Penjemputan, String> tc4 = new TableColumn<>("Total Bayar");
         tc4.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().getTransaksi() != null && d.getValue().getTransaksi().getTotalHarga() != null
                         ? LaporanService.formatRupiah(d.getValue().getTransaksi().getTotalHarga()) : "-"));
+        Ui.moneyColumn(tc4, true);
         table.getColumns().addAll(tc1, tcTgl, tc2, tc3, tc4);
 
         VBox chartBox = Ui.card();
@@ -1589,23 +1712,22 @@ public class DashboardView {
 
             periodeBadge.setText(laporanFilterAktif
                     ? "Periode: " + LaporanService.formatPeriode(mulai, akhir)
-                    : "Periode: Semua Data (" + ringkasan.totalTransaksi() + " transaksi)");
+                    : "Semua Data (" + ringkasan.totalTransaksi() + " transaksi)");
 
-            StatCard cTrx = new StatCard("Transaksi / Selesai",
-                    ringkasan.totalTransaksi() + " / " + ringkasan.totalSelesai(), Icon.RIWAYAT, Theme.TINT_BLUE);
-            cTrx.setHint(laporanFilterAktif ? "dalam periode terpilih" : "seluruh data tersimpan");
-            StatCard cPay = new StatCard("Total Pembayaran",
-                    LaporanService.formatRupiah(ringkasan.totalPembayaran()), Icon.WALLET, Theme.TINT_GREEN);
-            cPay.setHint("setoran selesai terbayar");
-            StatCard cKg = new StatCard("Total Sampah",
-                    String.format(Locale.US, "%.1f kg", ringkasan.totalKg()), Icon.TIMBANG, Theme.TINT_AMBER);
-            cKg.setHint("berat aktual ditimbang");
-            StatCard cCo2 = new StatCard("Reduksi CO2",
-                    String.format(Locale.US, "%.1f kg", ringkasan.estimasiCo2Kg()), Icon.SAMPAH, Theme.TINT_VIOLET);
-            cCo2.setHint("estimasi dampak lingkungan");
-
-            statsHost.getChildren().setAll(Ui.responsiveGrid(
-                    List.of(cTrx, cPay, cKg, cCo2), contentArea.widthProperty(), 840, 480));
+            stripHost.getChildren().setAll(Ui.summaryStrip(List.of(
+                    new Ui.StripMetric("Transaksi / Selesai",
+                            ringkasan.totalTransaksi() + " / " + ringkasan.totalSelesai(),
+                            laporanFilterAktif ? "dalam periode terpilih" : "seluruh data tersimpan", null),
+                    new Ui.StripMetric("Total Pembayaran",
+                            LaporanService.formatRupiah(ringkasan.totalPembayaran()),
+                            "setoran selesai terbayar", "#17C964"),
+                    new Ui.StripMetric("Total Sampah",
+                            String.format(Locale.US, "%.1f kg", ringkasan.totalKg()),
+                            "berat aktual ditimbang", "#F59E0B"),
+                    new Ui.StripMetric("Reduksi CO2",
+                            String.format(Locale.US, "%.1f kg", ringkasan.estimasiCo2Kg()),
+                            "estimasi dampak lingkungan", "#3B82F6")
+            ), contentArea.widthProperty()));
 
             table.setItems(FXCollections.observableArrayList(filtered));
             updateCharts(filtered, chartBox);
@@ -1633,7 +1755,7 @@ public class DashboardView {
             }
         });
 
-        Button btnSemua = Ui.button("Semua", "btn-secondary", e -> {
+        Button btnSemua = Ui.button("Reset", "btn-secondary", e -> {
             laporanFilterAktif = false;
             refreshLaporan.run();
         });
@@ -1662,22 +1784,25 @@ public class DashboardView {
             try {
                 laporanService.eksporLaporanPdf(currentFilteredRef[0], currentSummaryRef[0], mulai, akhir, laporanBank, file);
                 recordAudit("EXPORT_PDF", "Ekspor laporan PDF (" + LaporanService.formatPeriode(mulai, akhir) + ")");
-                CrudDialog.showInfo("Berhasil", "Laporan PDF (OpenPDF) berhasil diekspor ke:\n" + file.getAbsolutePath());
+                CrudDialog.showInfo("Berhasil", "Laporan PDF berhasil diekspor ke:\n" + file.getAbsolutePath());
             } catch (Exception ex) {
                 CrudDialog.showInfo("Error", "Gagal ekspor PDF: " + ex.getMessage());
             }
         });
 
-        FlowPane toolbarTop = Ui.toolbar(bankCombo, lblMulai, txtTglMulai, lblAkhir, txtTglAkhir, btnFilter, btnSemua);
-        FlowPane toolbarExport = Ui.toolbar(periodeBadge, btnCsv, btnPdf);
+        contentArea.getChildren().add(Ui.pageHeaderRow(
+                pageHeader("Laporan Periode & Ekspor", "Analitik agregasi periode bank sampah serta ekspor CSV dan PDF."),
+                bankCombo, btnCsv, btnPdf));
 
-        VBox toolbarCard = Ui.card();
-        toolbarCard.getChildren().addAll(toolbarTop, toolbarExport);
-        contentArea.getChildren().addAll(toolbarCard, statsHost);
+        contentArea.getChildren().add(stripHost);
+
+        FlowPane filterBar = Ui.toolbar(lblMulai, txtTglMulai, lblAkhir, txtTglAkhir, btnFilter, btnSemua);
+        VBox tableCard = Ui.tableCard("Buku Besar Transaksi Periode", "Rincian penjemputan & pembayaran sesuai rentang tanggal",
+                periodeBadge, filterBar, table);
 
         refreshLaporan.run();
 
-        GridPane reportCols = Ui.responsiveSplit(table, chartBox, contentArea.widthProperty(), 880, 56.0);
+        GridPane reportCols = Ui.responsiveSplit(tableCard, chartBox, contentArea.widthProperty(), 940, 58.0);
         contentArea.getChildren().add(reportCols);
     }
 
@@ -1751,7 +1876,6 @@ public class DashboardView {
 
         CategoryAxis bx = new CategoryAxis();
         NumberAxis by = new NumberAxis();
-        by.setLabel("Jumlah");
         int maxBar = kategoriCount.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         int barTick = Math.max(1, (int) Math.ceil(maxBar / 4.0));
         by.setAutoRanging(false);
@@ -1815,35 +1939,47 @@ public class DashboardView {
     private void showRiwayatSetoran() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Riwayat Setoran");
-        contentArea.getChildren().add(pageHeader("Riwayat Setoran & Pembayaran", "Semua transaksi yang telah selesai."));
+        contentArea.getChildren().add(pageHeader("Riwayat Setoran & Pembayaran", "Seluruh transaksi setoran yang telah selesai dan terbayar."));
 
         TableView<Penjemputan> table = styledTable();
         List<Penjemputan> selesai = penjemputanData.stream().filter(p -> "SELESAI".equals(p.getStatus())).toList();
         table.setItems(FXCollections.observableArrayList(selesai));
 
         TableColumn<Penjemputan, String> c1 = new TableColumn<>("ID");
-        c1.setCellValueFactory(d -> new SimpleStringProperty("#" + d.getValue().getId()));
+        c1.setCellValueFactory(d -> new SimpleStringProperty("#" + String.format("%03d", d.getValue().getId())));
+        Ui.monoColumn(c1, true);
+        c1.setMaxWidth(84);
         TableColumn<Penjemputan, String> cNama = new TableColumn<>("Nama Masyarakat");
         cNama.setCellValueFactory(d -> new SimpleStringProperty(namaMasyarakat(d.getValue())));
         TableColumn<Penjemputan, String> c2 = new TableColumn<>("Alamat");
         c2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAlamat()));
         TableColumn<Penjemputan, String> c3 = new TableColumn<>("Tanggal");
         c3.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTanggalJemput() != null ? d.getValue().getTanggalJemput().toString() : "-"));
+        Ui.monoColumn(c3, false);
         TableColumn<Penjemputan, String> c4 = new TableColumn<>("Total Bayar");
-        c4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTransaksi() != null ? "Rp " + d.getValue().getTransaksi().getTotalHarga() : "-"));
+        c4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTransaksi() != null ? LaporanService.formatRupiah(d.getValue().getTransaksi().getTotalHarga()) : "-"));
+        Ui.moneyColumn(c4, true);
         TableColumn<Penjemputan, String> c5 = new TableColumn<>("Status");
-        c5.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTransaksi() != null ? d.getValue().getTransaksi().getStatus() : "-"));
+        c5.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTransaksi() != null ? d.getValue().getTransaksi().getStatus() : "SELESAI"));
+        Ui.statusColumn(c5);
         table.getColumns().addAll(c1, cNama, c2, c3, c4, c5);
 
         BigDecimal grandTotal = BigDecimal.ZERO;
         for (Penjemputan p : selesai) {
-            if (p.getTransaksi() != null) grandTotal = grandTotal.add(p.getTransaksi().getTotalHarga());
+            if (p.getTransaksi() != null && p.getTransaksi().getTotalHarga() != null) {
+                grandTotal = grandTotal.add(p.getTransaksi().getTotalHarga());
+            }
         }
-        Label summary = new Label("Total semua pembayaran: Rp " + grandTotal + " | Total setoran: " + selesai.size());
-        summary.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: " + Theme.ACCENT + ";");
-        summary.setPadding(new Insets(12, 0, 0, 0));
+        contentArea.getChildren().add(Ui.summaryStrip(List.of(
+                new Ui.StripMetric("Total Setoran Selesai", String.valueOf(selesai.size()), "terverifikasi di sistem", null),
+                new Ui.StripMetric("Total Pembayaran", LaporanService.formatRupiah(grandTotal), "terkredit ke dompet digital", "#17C964")
+        ), contentArea.widthProperty()));
 
-        contentArea.getChildren().addAll(table, summary);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Daftar Transaksi Selesai",
+                selesai.size() + " transaksi tercatat",
+                Ui.badge("LUNAS", Theme.statusOf("SELESAI")),
+                null, table));
     }
 
     /* ---------------- MANAJEMEN USER ---------------- */
@@ -1926,22 +2062,30 @@ public class DashboardView {
         TableView<Map<String, Object>> table = styledTable();
         table.setItems(FXCollections.observableArrayList(userList));
         TableColumn<Map<String, Object>, String> c1 = new TableColumn<>("ID");
-        c1.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("id"))));
+        c1.setCellValueFactory(d -> new SimpleStringProperty("#" + String.valueOf(d.getValue().get("id"))));
+        Ui.monoColumn(c1, true);
+        c1.setMaxWidth(82);
         TableColumn<Map<String, Object>, String> c2 = new TableColumn<>("Nama");
         c2.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("nama"))));
         TableColumn<Map<String, Object>, String> cEmail = new TableColumn<>("Email");
         cEmail.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().getOrDefault("email", "-"))));
         TableColumn<Map<String, Object>, String> c3 = new TableColumn<>("Role");
         c3.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("role"))));
+        Ui.statusColumn(c3);
         TableColumn<Map<String, Object>, String> c4 = new TableColumn<>("Saldo");
         c4.setCellValueFactory(d -> {
             Object s = d.getValue().get("saldo");
-            return new SimpleStringProperty(s instanceof Number ? "Rp " + ((Number) s).doubleValue() : String.valueOf(s));
+            return new SimpleStringProperty(s instanceof Number ? LaporanService.formatRupiah(BigDecimal.valueOf(((Number) s).doubleValue())) : String.valueOf(s));
         });
+        Ui.moneyColumn(c4, true);
         TableColumn<Map<String, Object>, String> c5 = new TableColumn<>("Poin");
         c5.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().get("poin"))));
+        Ui.monoColumn(c5, false);
         table.getColumns().addAll(c1, c2, cEmail, c3, c4, c5);
-        contentArea.getChildren().add(table);
+        syncSidebarBadges();
+        contentArea.getChildren().add(Ui.tableCard(
+                "Daftar Pengguna", userList.size() + " akun terdaftar di server",
+                Ui.badge(userList.size() + " User", Theme.neutral()), null, table));
     }
 
     /* ---------------- CHAT CLIENT ---------------- */
@@ -2484,6 +2628,7 @@ public class DashboardView {
                 if (chatUnreadLabel != null) {
                     chatUnreadLabel.setText(String.valueOf(unreadCount));
                 }
+                syncSidebarBadges();
             });
         } catch (Exception e) {
             System.err.println("[Chat] loadClientListAsync error: " + e.getMessage());
@@ -2561,9 +2706,9 @@ public class DashboardView {
             metaRow.getChildren().addAll(timeLbl, tick);
         } else {
             row.setAlignment(Pos.CENTER_LEFT);
-            bubble.setStyle("-fx-background-color: #1C1C1F; -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1; -fx-border-radius: 16 16 16 4; -fx-background-radius: 16 16 16 4;");
-            msgLbl.setTextFill(Color.web(Theme.TEXT));
-            timeLbl.setTextFill(Color.web(Theme.TEXT_SUBTLE));
+            bubble.setStyle("-fx-background-color: -resik-surface-2; -fx-border-color: -resik-border-default; -fx-border-width: 1; -fx-border-radius: 16 16 16 4; -fx-background-radius: 16 16 16 4;");
+            msgLbl.setStyle("-fx-text-fill: -resik-text;");
+            timeLbl.setStyle("-fx-text-fill: -resik-text-muted;");
             metaRow.getChildren().add(timeLbl);
         }
 
@@ -2612,103 +2757,7 @@ public class DashboardView {
 
         List<Map<String, Object>> lokasiList = AppConfig.DEMO_MODE ? List.of() : ApiService.getLokasi();
 
-        FlowPane bar = Ui.toolbar();
-        bar.getChildren().add(Ui.button("Tambah Lokasi", "btn-primary", e -> {
-            CrudDialog.showForm("Tambah Lokasi", "Simpan",
-                    List.of(
-                            new CrudDialog.FormField("nama", "Nama", "Bank Sampah Resik..."),
-                            new CrudDialog.FormField("alamat", "Alamat", "Jl. ..."),
-                            new CrudDialog.FormField("jam", "Jam Operasional", "08:00-17:00"),
-                            new CrudDialog.FormField("telepon", "Telepon", "0812-...")
-                    ), null
-            ).ifPresent(vals -> {
-                try {
-                    ApiService.createLokasi(vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"));
-                    showLokasi();
-                    CrudDialog.showInfo("Berhasil", "Lokasi ditambahkan ke VPS.");
-                } catch (Exception ex) {
-                    CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
-                }
-            });
-        }));
-        bar.getChildren().add(Ui.button("Detail", "btn-secondary", e -> {
-            TableView<String[]> tbl = (TableView<String[]>) contentArea.getChildren().stream()
-                    .filter(n -> n instanceof TableView).findFirst().orElse(null);
-            if (tbl == null) return;
-            String[] sel = tbl.getSelectionModel().getSelectedItem();
-            if (sel == null) {
-                CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu");
-                return;
-            }
-            showLokasiDetail(sel);
-        }));
-        bar.getChildren().add(Ui.button("Edit", "btn-secondary", e -> {
-            TableView<String[]> tbl = (TableView<String[]>) contentArea.getChildren().stream()
-                    .filter(n -> n instanceof TableView).findFirst().orElse(null);
-            if (tbl == null) return;
-            String[] sel = tbl.getSelectionModel().getSelectedItem();
-            if (sel == null) {
-                CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu");
-                return;
-            }
-            Map<String, String> init = new HashMap<>();
-            init.put("nama", sel[0]);
-            init.put("alamat", sel[1]);
-            init.put("jam", sel[2]);
-            init.put("telepon", sel[3]);
-            CrudDialog.showForm("Edit Lokasi", "Simpan",
-                    List.of(
-                            new CrudDialog.FormField("nama", "Nama", ""),
-                            new CrudDialog.FormField("alamat", "Alamat", ""),
-                            new CrudDialog.FormField("jam", "Jam Operasional", ""),
-                            new CrudDialog.FormField("telepon", "Telepon", "")
-                    ), init
-            ).ifPresent(vals -> {
-                Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
-                if (lokasiId != null && !AppConfig.DEMO_MODE) {
-                    try {
-                        ApiService.updateLokasi(lokasiId, vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"), true);
-                        showLokasi();
-                        CrudDialog.showInfo("Berhasil", "Lokasi diperbarui di VPS.");
-                    } catch (Exception ex) {
-                        CrudDialog.showInfo("Error", "Gagal update lokasi: " + ex.getMessage());
-                    }
-                } else {
-                    sel[0] = vals.get("nama");
-                    sel[1] = vals.get("alamat");
-                    sel[2] = vals.get("jam");
-                    sel[3] = vals.get("telepon");
-                    tbl.refresh();
-                    CrudDialog.showInfo("Berhasil", "Lokasi diperbarui (lokal).");
-                }
-            });
-        }));
-        bar.getChildren().add(Ui.button("Hapus", "btn-danger-ghost", e -> {
-            TableView<String[]> tbl = (TableView<String[]>) contentArea.getChildren().stream()
-                    .filter(n -> n instanceof TableView).findFirst().orElse(null);
-            if (tbl == null) return;
-            String[] sel = tbl.getSelectionModel().getSelectedItem();
-            if (sel == null) {
-                CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu");
-                return;
-            }
-            if (!CrudDialog.showDeleteConfirm(sel[0])) return;
-            Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
-            if (lokasiId != null && !AppConfig.DEMO_MODE) {
-                try {
-                    ApiService.deleteLokasi(lokasiId);
-                    showLokasi();
-                    CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
-                } catch (Exception ex) {
-                    CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
-                }
-            } else {
-                tbl.getItems().remove(sel);
-            }
-        }));
-        bar.getChildren().add(Ui.button("Refresh", "btn-secondary", e -> showLokasi()));
-        contentArea.getChildren().addAll(bar, new Separator());
-
+        TableView<String[]> table = styledTable();
         String[][] lokasiData;
         if (lokasiList.isEmpty()) {
             lokasiData = new String[][] {
@@ -2728,8 +2777,6 @@ public class DashboardView {
                 lokasiData[i][4] = l.get("id") != null ? String.valueOf(l.get("id")) : "";
             }
         }
-
-        TableView<String[]> table = styledTable();
         table.setItems(FXCollections.observableArrayList(Arrays.asList(lokasiData)));
         TableColumn<String[], String> c1 = new TableColumn<>("Nama");
         c1.setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[0]));
@@ -2737,9 +2784,86 @@ public class DashboardView {
         c2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[1]));
         TableColumn<String[], String> c3 = new TableColumn<>("Jam Operasional");
         c3.setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[2]));
+        Ui.monoColumn(c3, false);
         TableColumn<String[], String> c4 = new TableColumn<>("Telepon");
         c4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[3]));
+        Ui.monoColumn(c4, false);
         table.getColumns().addAll(c1, c2, c3, c4);
+
+        FlowPane bar = Ui.toolbar(
+                Ui.button("+ Tambah Lokasi", "btn-primary", e -> {
+                    CrudDialog.showForm("Tambah Lokasi", "Simpan",
+                            List.of(
+                                    new CrudDialog.FormField("nama", "Nama", "Bank Sampah Resik..."),
+                                    new CrudDialog.FormField("alamat", "Alamat", "Jl. ..."),
+                                    new CrudDialog.FormField("jam", "Jam Operasional", "08:00-17:00"),
+                                    new CrudDialog.FormField("telepon", "Telepon", "0812-...")
+                            ), null
+                    ).ifPresent(vals -> {
+                        try {
+                            ApiService.createLokasi(vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"));
+                            showLokasi();
+                            CrudDialog.showInfo("Berhasil", "Lokasi ditambahkan ke VPS.");
+                        } catch (Exception ex) {
+                            CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
+                        }
+                    });
+                }),
+                Ui.button("Detail", "btn-secondary", e -> {
+                    String[] sel = table.getSelectionModel().getSelectedItem();
+                    if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
+                    showLokasiDetail(sel);
+                }),
+                Ui.button("Edit", "btn-secondary", e -> {
+                    String[] sel = table.getSelectionModel().getSelectedItem();
+                    if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
+                    Map<String, String> init = new HashMap<>();
+                    init.put("nama", sel[0]); init.put("alamat", sel[1]);
+                    init.put("jam", sel[2]); init.put("telepon", sel[3]);
+                    CrudDialog.showForm("Edit Lokasi", "Simpan",
+                            List.of(
+                                    new CrudDialog.FormField("nama", "Nama", ""),
+                                    new CrudDialog.FormField("alamat", "Alamat", ""),
+                                    new CrudDialog.FormField("jam", "Jam Operasional", ""),
+                                    new CrudDialog.FormField("telepon", "Telepon", "")
+                            ), init
+                    ).ifPresent(vals -> {
+                        Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
+                        if (lokasiId != null && !AppConfig.DEMO_MODE) {
+                            try {
+                                ApiService.updateLokasi(lokasiId, vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"), true);
+                                showLokasi();
+                                CrudDialog.showInfo("Berhasil", "Lokasi diperbarui di VPS.");
+                            } catch (Exception ex) {
+                                CrudDialog.showInfo("Error", "Gagal update lokasi: " + ex.getMessage());
+                            }
+                        } else {
+                            sel[0] = vals.get("nama"); sel[1] = vals.get("alamat");
+                            sel[2] = vals.get("jam"); sel[3] = vals.get("telepon");
+                            table.refresh();
+                            CrudDialog.showInfo("Berhasil", "Lokasi diperbarui (lokal).");
+                        }
+                    });
+                }),
+                Ui.button("Hapus", "btn-danger-ghost", e -> {
+                    String[] sel = table.getSelectionModel().getSelectedItem();
+                    if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
+                    if (!CrudDialog.showDeleteConfirm(sel[0])) return;
+                    Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
+                    if (lokasiId != null && !AppConfig.DEMO_MODE) {
+                        try {
+                            ApiService.deleteLokasi(lokasiId);
+                            showLokasi();
+                            CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
+                        } catch (Exception ex) {
+                            CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
+                        }
+                    } else {
+                        table.getItems().remove(sel);
+                    }
+                }),
+                Ui.button("Refresh", "btn-secondary", e -> showLokasi())
+        );
 
         ContextMenu cm = new ContextMenu();
         MenuItem deleteItem = new MenuItem("Hapus Lokasi");
@@ -2762,12 +2886,12 @@ public class DashboardView {
         });
         cm.getItems().add(deleteItem);
         table.setContextMenu(cm);
-        contentArea.getChildren().add(table);
 
-        Label infoLabel = new Label("Lokasi tersimpan di VPS. Data sinkron antara Android dan Desktop.");
-        infoLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        infoLabel.setPadding(new Insets(12, 0, 0, 0));
-        contentArea.getChildren().add(infoLabel);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Daftar Lokasi Bank Sampah",
+                "Data sinkron antara aplikasi Android dan Desktop",
+                Ui.badge(lokasiData.length + " Lokasi", Theme.neutral()),
+                bar, table));
     }
 
     /* ---------------- PROFIL ---------------- */
@@ -2775,15 +2899,15 @@ public class DashboardView {
     private void showProfil() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Profil");
-        contentArea.getChildren().add(pageHeader("Profil", "Informasi akun administrator."));
+        contentArea.getChildren().add(pageHeader("Profil & Akun", "Kelola informasi akun administrator serta status sesi server."));
 
-        VBox card = Ui.card();
-        card.setMaxWidth(720);
+        VBox formCard = Ui.card();
+        formCard.getChildren().add(Ui.cardHeader("Informasi Akun", "Perbarui nama tampilan, alamat email, dan kontak operasional"));
 
         GridPane grid = new GridPane();
         grid.setHgap(16);
         grid.setVgap(12);
-        ColumnConstraints labelCol = new ColumnConstraints(118);
+        ColumnConstraints labelCol = new ColumnConstraints(112);
         ColumnConstraints fieldCol = new ColumnConstraints();
         fieldCol.setHgrow(Priority.ALWAYS);
         fieldCol.setFillWidth(true);
@@ -2799,53 +2923,70 @@ public class DashboardView {
         alamatArea.getStyleClass().add("input-area");
         alamatArea.setPrefRowCount(2);
 
-        Label namaLabel = new Label("Nama:");
-        namaLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        Label emailLabel = new Label("Email:");
-        emailLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        Label telpLabel = new Label("No. Telepon:");
-        telpLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        Label alamatLabel = new Label("Alamat:");
-        alamatLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-
-        grid.add(namaLabel, 0, 0); grid.add(namaField, 1, 0);
-        grid.add(emailLabel, 0, 1); grid.add(emailField, 1, 1);
-        grid.add(telpLabel, 0, 2); grid.add(telpField, 1, 2);
-        grid.add(alamatLabel, 0, 3); grid.add(alamatArea, 1, 3);
+        grid.add(Ui.muted("Nama"), 0, 0); grid.add(namaField, 1, 0);
+        grid.add(Ui.muted("Email"), 0, 1); grid.add(emailField, 1, 1);
+        grid.add(Ui.muted("No. Telepon"), 0, 2); grid.add(telpField, 1, 2);
+        grid.add(Ui.muted("Alamat"), 0, 3); grid.add(alamatArea, 1, 3);
         GridPane.setHgrow(namaField, Priority.ALWAYS);
         GridPane.setHgrow(emailField, Priority.ALWAYS);
         GridPane.setHgrow(telpField, Priority.ALWAYS);
         GridPane.setHgrow(alamatArea, Priority.ALWAYS);
 
-        Label roleLabel = new Label("Role: " + AppConfig.userRole);
-        roleLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        Label idLabel = new Label("User ID: " + AppConfig.userId);
-        idLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-
-        FlowPane actionBar = Ui.toolbar();
-        actionBar.getChildren().add(Ui.button("Simpan Perubahan", "btn-primary", e -> {
-            AppConfig.userName = namaField.getText().trim();
-            AppConfig.userEmail = emailField.getText().trim();
-            sidebar.setProfile(AppConfig.userName, AppConfig.userRole);
-            if (!AppConfig.DEMO_MODE) {
-                String alamatVal = alamatArea.getText().trim();
-                String telpVal = telpField.getText().trim();
-                new Thread(() -> {
-                    try {
-                        ApiService.updateProfil(AppConfig.userName, alamatVal, telpVal);
-                    } catch (Exception ignored) {
+        FlowPane actionBar = Ui.toolbar(
+                Ui.button("Simpan Perubahan", "btn-primary", e -> {
+                    AppConfig.userName = namaField.getText().trim();
+                    AppConfig.userEmail = emailField.getText().trim();
+                    sidebar.setProfile(AppConfig.userName, AppConfig.userRole, AppConfig.userId);
+                    if (!AppConfig.DEMO_MODE) {
+                        String alamatVal = alamatArea.getText().trim();
+                        String telpVal = telpField.getText().trim();
+                        new Thread(() -> {
+                            try {
+                                ApiService.updateProfil(AppConfig.userName, alamatVal, telpVal);
+                            } catch (Exception ignored) {
+                            }
+                        }, "update-profil").start();
                     }
-                }, "update-profil").start();
-            }
-            recordAudit("PROFIL", "Update profil akun " + AppConfig.userName);
-            CrudDialog.showInfo("Berhasil", "Profil berhasil diperbarui.");
-            showProfil();
-        }));
-        actionBar.getChildren().add(Ui.button("Upload Foto", "btn-secondary", e ->
-                CrudDialog.showInfo("Info", "Fitur upload foto akan tersedia di versi mendatang.")));
+                    recordAudit("PROFIL", "Update profil akun " + AppConfig.userName);
+                    CrudDialog.showInfo("Berhasil", "Profil berhasil diperbarui.");
+                    showProfil();
+                }),
+                Ui.button("Upload Foto", "btn-secondary", e ->
+                        CrudDialog.showInfo("Info", "Fitur upload foto akan tersedia di versi mendatang."))
+        );
+        formCard.getChildren().addAll(grid, actionBar);
 
-        card.getChildren().addAll(grid, roleLabel, idLabel, actionBar);
-        contentArea.getChildren().add(card);
+        VBox metaCard = Ui.card();
+        HBox metaHead = new HBox(10);
+        metaHead.setAlignment(Pos.CENTER_LEFT);
+        VBox metaTitle = Ui.cardHeader("Sesi & Koneksi", "Status autentikasi JWT dan endpoint API aktif");
+        HBox.setHgrow(metaTitle, Priority.ALWAYS);
+        metaHead.getChildren().addAll(metaTitle, Ui.statusBadge("AKTIF"));
+
+        VBox metaRows = new VBox(8,
+                profileMetaTile("Role Akses", AppConfig.userRole != null ? AppConfig.userRole : "ADMIN"),
+                profileMetaTile("User ID", AppConfig.userId != null ? "#" + AppConfig.userId : "#1"),
+                profileMetaTile("Server API", AppConfig.API_BASE_URL),
+                profileMetaTile("Mode Operasional", AppConfig.DEMO_MODE ? "Mode Demo Offline" : "Produksi (VPS Live)")
+        );
+        Button logoutBtn = Ui.button("Akhiri Sesi (Keluar)", "btn-danger-ghost", e -> logout());
+        logoutBtn.setMaxWidth(Double.MAX_VALUE);
+
+        metaCard.getChildren().addAll(metaHead, metaRows, logoutBtn);
+
+        contentArea.getChildren().add(Ui.responsiveSplit(formCard, metaCard, contentArea.widthProperty(), 860, 58.0));
+    }
+
+    private VBox profileMetaTile(String label, String value) {
+        VBox tile = new VBox(3);
+        tile.setPadding(new Insets(10, 14, 10, 14));
+        tile.getStyleClass().add("row-card");
+        Label v = new Label(value == null ? "-" : value);
+        v.getStyleClass().add("mono-text");
+        v.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 700;");
+        v.setWrapText(true);
+        tile.getChildren().addAll(Ui.subtle(label), v);
+        return tile;
     }
 
     /** Opens complete bank sampah information including payout account. */
@@ -2917,9 +3058,19 @@ public class DashboardView {
         TableView<String[]> table = styledTable();
         for (int i = 0; i < headers.length; i++) {
             final int idx = i;
-            TableColumn<String[], String> col = new TableColumn<>(headers[i]);
+            String h = headers[i];
+            TableColumn<String[], String> col = new TableColumn<>(h);
             col.setCellValueFactory(data -> new SimpleStringProperty(
                     idx < data.getValue().length ? data.getValue()[idx] : ""));
+            String lower = h.toLowerCase(Locale.ROOT);
+            if ("status".equals(lower) || "aksi".equals(lower) || "kategori".equals(lower)) {
+                Ui.statusColumn(col);
+            } else if ("id".equals(lower)) {
+                Ui.monoColumn(col, true);
+                col.setMaxWidth(84);
+            } else if (lower.contains("harga") || lower.contains("margin") || lower.contains("pendapatan") || lower.contains("pencairan")) {
+                Ui.moneyColumn(col, true);
+            }
             table.getColumns().add(col);
         }
         table.setItems(items);
@@ -2931,11 +3082,9 @@ public class DashboardView {
         titleBar.setPageTitle("Verifikasi & Approval");
         contentArea.getChildren().add(pageHeader("Verifikasi & Approval", "Approve akun Bank Sampah dan masyarakat sebelum aktif."));
 
-        contentArea.getChildren().add(Ui.heading("Bank Sampah"));
         TableView<String[]> bank = quickTable(
                 new String[]{"ID", "Nama Bank Sampah", "KTP", "Foto Bank", "Rekening", "Status"},
                 verifBankRows);
-        contentArea.getChildren().add(bank);
 
         FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Preview", "btn-secondary", e -> {
@@ -2980,16 +3129,22 @@ public class DashboardView {
             bank.refresh();
             CrudDialog.showInfo("Approval", "Akun " + sel[1] + " ditolak.");
         }));
-        contentArea.getChildren().add(bar);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Pengajuan Bank Sampah",
+                "Verifikasi dokumen KTP, foto lokasi, dan rekening pencairan",
+                Ui.badge(verifBankRows.size() + " Pengajuan", Theme.neutral()),
+                bar, bank));
 
-        contentArea.getChildren().add(Ui.heading("Masyarakat"));
         TableView<String[]> users = quickTable(
                 new String[]{"ID", "Nama", "KTP", "Email", "Status"},
                 new String[][]{
                         {"1", "Budi Santoso", "3201234567890004", "budi@gmail.com", "AKTIF"},
                         {"2", "Siti Nurhaliza", "3201234567890005", "siti@gmail.com", "MENUNGGU"}
                 });
-        contentArea.getChildren().add(users);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Akun Masyarakat",
+                "Status verifikasi identitas nasabah terdaftar",
+                null, null, users));
     }
 
     private void showManajemenBank() {
@@ -2999,7 +3154,6 @@ public class DashboardView {
         TableView<String[]> table = quickTable(
                 new String[]{"Nama", "Rating", "Batas Layanan/hari", "Komisi", "Status"},
                 bankManageRows);
-        contentArea.getChildren().add(table);
         FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Edit Komisi", "btn-secondary", e -> {
             String[] sel = table.getSelectionModel().getSelectedItem();
@@ -3030,17 +3184,21 @@ public class DashboardView {
             recordAudit("STATUS", "Ubah status " + sel[0] + " menjadi " + sel[4]);
             table.refresh();
         }));
-        contentArea.getChildren().add(bar);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Daftar Unit Bank Sampah",
+                "Kelola komisi platform, kapasitas harian, dan status aktif",
+                Ui.badge(bankManageRows.size() + " Unit", Theme.neutral()),
+                bar, table));
     }
 
     private void showAuditLog() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Audit Log");
-        contentArea.getChildren().add(pageHeader("Audit Log", "Riwayat aksi admin & transaksi atomik tersimpan di database."));
+        contentArea.getChildren().add(pageHeader("Audit Log", "Riwayat aksi admin & perubahan transaksi tersimpan di database."));
         TableView<String[]> table = quickTable(
                 new String[]{"Waktu", "Admin", "Aksi", "Detail"},
                 auditLogRows);
-        contentArea.getChildren().add(table);
+        contentArea.getChildren().add(Ui.tableCard("Log Aktivitas Sistem", "Catatan kronologis seluruh aksi operasional", null, null, table));
         if (!AppConfig.DEMO_MODE) {
             new Thread(() -> {
                 List<Map<String, Object>> logs = ApiService.getAuditLogs();
@@ -3101,7 +3259,6 @@ public class DashboardView {
         TableView<String[]> table = quickTable(
                 new String[]{"ID", "Nama Masyarakat", "Kategori", "Estimasi", "Hasil Timbang", "Status"},
                 timbangRows);
-        contentArea.getChildren().add(table);
         FlowPane bar = Ui.toolbar();
         bar.getChildren().add(Ui.button("Input Hasil", "btn-primary", e -> {
             String[] sel = table.getSelectionModel().getSelectedItem();
@@ -3170,7 +3327,11 @@ public class DashboardView {
             });
         }));
         bar.getChildren().add(Ui.button("Upload Foto Bukti", "btn-secondary", e -> pilihFileGambar("Upload Foto Bukti Timbangan")));
-        contentArea.getChildren().add(bar);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Antrean & Hasil Timbangan",
+                "Pilih baris penjemputan untuk mencatat berat aktual dan mengkredit saldo",
+                Ui.badge(timbangRows.size() + " Data", Theme.neutral()),
+                bar, table));
     }
 
     private void showStokSampah() {
@@ -3185,8 +3346,12 @@ public class DashboardView {
                         {"B3", "40", "Rp 500", "Rp 800", "Rp 12.000"},
                         {"RESIDU", "310", "Rp 300", "Rp 500", "Rp 62.000"}
                 });
-        contentArea.getChildren().add(table);
-        contentArea.getChildren().add(Ui.button("Jual ke Pengepul", "btn-primary", e -> CrudDialog.showInfo("Info", "Pilih pengepul dan buat nota penjualan.")));
+        FlowPane bar = Ui.toolbar();
+        bar.getChildren().add(Ui.button("Jual ke Pengepul", "btn-primary", e -> CrudDialog.showInfo("Info", "Pilih pengepul dan buat nota penjualan.")));
+        contentArea.getChildren().add(Ui.tableCard(
+                "Inventaris Stok Sampah",
+                "Estimasi margin penjualan ke mitra pengepul per kategori",
+                null, bar, table));
     }
 
     private void showLaporanBank() {
@@ -3200,7 +3365,24 @@ public class DashboardView {
                         {"Minggu ini", "22", "96 kg", "Rp 231.000", "Rp 200.000"},
                         {"Bulan ini", "87", "410 kg", "Rp 1.102.000", "Rp 1.000.000"}
                 });
-        contentArea.getChildren().add(table);
+        contentArea.getChildren().add(Ui.tableCard(
+                "Ringkasan Performa Bank",
+                "Volume setoran, pendapatan operasional, dan pencairan",
+                null, null, table));
+    }
+
+    /** Navigates programmatically to a section id (used for deep links and verification). */
+    public void navigateTo(String id) {
+        sidebar.select(id);
+        switch (id) {
+            case "penjemputan" -> showPenjemputan();
+            case "laporan" -> showLaporanHarian();
+            case "sampah" -> showSampah();
+            case "profil" -> showProfil();
+            case "riwayat" -> showRiwayatSetoran();
+            case "users" -> showUsers();
+            default -> showDashboard();
+        }
     }
 
     public VBox getView() {

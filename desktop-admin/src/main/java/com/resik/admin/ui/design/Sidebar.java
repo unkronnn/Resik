@@ -19,30 +19,32 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
 /**
- * Docked dark sidebar rail with horizontal ProfileHero at top, pill nav entries
- * with #17C964 active dot, sign-out + collapse controls at bottom, and full
- * 242px / 68px icon-rail responsiveness.
+ * Docked collapsible navigation rail featuring a horizontal ProfileHero, pill nav
+ * items with live count badges or emerald active dot, compact telemetry footer,
+ * and automatic/manual 240px / 68px collapse.
  */
 public final class Sidebar extends VBox {
 
-    public static final double EXPANDED_WIDTH = 242;
+    public static final double EXPANDED_WIDTH = 240;
     public static final double COLLAPSED_WIDTH = 68;
 
-    private final VBox items = new VBox(3);
+    private final VBox items = new VBox(2);
     private final Map<String, NavItem> entries = new LinkedHashMap<>();
     private final List<Label> sectionLabels = new ArrayList<>();
 
     private final HBox profileHero = new HBox(12);
     private final StackPane avatarTile = new StackPane();
     private final Label avatarInitial = new Label("A");
-    private final VBox profileMeta = new VBox(4);
+    private final VBox profileMeta = new VBox(5);
     private final Label profileName = new Label("Administrator");
+    private final Label profileHandle = new Label("#01");
     private final Label profileRolePill = new Label("Admin");
 
     private final VBox footerBox = new VBox(4);
-    private final HBox statusRow = new HBox(8);
-    private final Circle statusDot = new Circle(3.5, Color.web(Theme.SUCCESS));
-    private final Label statusText = new Label("Online · VPS");
+    private final VBox telemetryBox = new VBox(4);
+    private final Label serverVal = new Label("Online · VPS");
+    private final Label pickupCountVal = new Label("0");
+    private final Label userCountVal = new Label("0");
     private final NavItem logoutItem;
     private final NavItem collapseItem;
 
@@ -69,14 +71,38 @@ public final class Sidebar extends VBox {
         VBox.setVgrow(navScroll, Priority.ALWAYS);
         getChildren().add(navScroll);
 
-        // Footer: Sign Out + Collapse toggle
+        // Footer: compact telemetry summary + Sign Out + Collapse toggle
         footerBox.getStyleClass().add("sidebar-footer");
         footerBox.setPadding(new Insets(10, 0, 0, 0));
 
-        statusRow.setAlignment(Pos.CENTER_LEFT);
-        statusRow.setPadding(new Insets(4, 12, 6, 12));
-        statusText.setStyle("-fx-font-size: 11.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-        statusRow.getChildren().addAll(statusDot, statusText);
+        HBox row1 = new HBox();
+        row1.setAlignment(Pos.CENTER_LEFT);
+        row1.setPadding(new Insets(2, 10, 0, 10));
+        Label srvLbl = new Label("Server");
+        srvLbl.getStyleClass().add("sidebar-meta-key");
+        Region sp1 = Ui.spacer();
+        serverVal.getStyleClass().add("sidebar-meta-online");
+        row1.getChildren().addAll(srvLbl, sp1, serverVal);
+
+        HBox row2 = new HBox(10);
+        row2.setAlignment(Pos.CENTER_LEFT);
+        row2.setPadding(new Insets(2, 10, 6, 10));
+        Label pKey = new Label("Setoran");
+        pKey.getStyleClass().add("sidebar-meta-key");
+        pickupCountVal.getStyleClass().add("sidebar-meta-val");
+        HBox pPair = new HBox(5, pKey, pickupCountVal);
+        pPair.setAlignment(Pos.CENTER_LEFT);
+
+        Region sp2 = Ui.spacer();
+
+        Label uKey = new Label("User");
+        uKey.getStyleClass().add("sidebar-meta-key");
+        userCountVal.getStyleClass().add("sidebar-meta-val");
+        HBox uPair = new HBox(5, uKey, userCountVal);
+        uPair.setAlignment(Pos.CENTER_LEFT);
+
+        row2.getChildren().addAll(pPair, sp2, uPair);
+        telemetryBox.getChildren().addAll(row1, row2);
 
         logoutItem = new NavItem("Keluar", Icon.LOGOUT, false);
         logoutItem.getStyleClass().add("nav-item-logout");
@@ -90,46 +116,55 @@ public final class Sidebar extends VBox {
             setCollapsed(!collapsed);
         });
 
-        footerBox.getChildren().addAll(logoutItem, collapseItem);
+        footerBox.getChildren().addAll(telemetryBox, logoutItem, collapseItem);
         getChildren().add(footerBox);
     }
 
     private void buildProfileHero() {
         profileHero.setAlignment(Pos.CENTER_LEFT);
-        profileHero.setPadding(new Insets(6, 8, 12, 8));
+        profileHero.setPadding(new Insets(4, 6, 12, 6));
         profileHero.getStyleClass().add("profile-hero");
         profileHero.setOnMouseClicked(e -> {
             if (onProfileClick != null) onProfileClick.run();
         });
 
-        avatarTile.setMinSize(44, 44);
-        avatarTile.setPrefSize(44, 44);
-        avatarTile.setMaxSize(44, 44);
+        avatarTile.setMinSize(46, 46);
+        avatarTile.setPrefSize(46, 46);
+        avatarTile.setMaxSize(46, 46);
         avatarTile.getStyleClass().add("profile-avatar-tile");
         avatarInitial.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: #FFFFFF;");
         avatarTile.getChildren().add(avatarInitial);
 
-        profileName.setStyle("-fx-font-size: 15px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
+        profileName.getStyleClass().add("profile-name");
         profileName.setMinWidth(0);
         profileName.setMaxWidth(Double.MAX_VALUE);
 
+        profileHandle.getStyleClass().add("profile-handle");
         profileRolePill.getStyleClass().add("role-pill-admin");
+
+        HBox subRow = new HBox(7, profileHandle, profileRolePill);
+        subRow.setAlignment(Pos.CENTER_LEFT);
 
         profileMeta.setMinWidth(0);
         HBox.setHgrow(profileMeta, Priority.ALWAYS);
-        profileMeta.getChildren().addAll(profileName, profileRolePill);
+        profileMeta.getChildren().addAll(profileName, subRow);
 
         profileHero.getChildren().addAll(avatarTile, profileMeta);
         Tooltip.install(profileHero, new Tooltip("Buka Profil Akun"));
     }
 
     public void setProfile(String name, String role) {
+        setProfile(name, role, null);
+    }
+
+    public void setProfile(String name, String role, Long userId) {
         String safeName = (name == null || name.isBlank()) ? "Administrator" : name.trim();
         String safeRole = (role == null || role.isBlank()) ? "ADMIN" : role.trim().toUpperCase();
         boolean isBank = "BANK_SAMPAH".equals(safeRole) || "PETUGAS".equals(safeRole);
 
         profileName.setText(safeName);
         avatarInitial.setText(Ui.initials(safeName));
+        profileHandle.setText(userId != null ? String.format("#%02d", userId) : "#01");
         profileRolePill.setText(isBank ? "Bank Sampah" : "Admin");
         profileRolePill.getStyleClass().removeAll("role-pill-admin", "role-pill-bank");
         profileRolePill.getStyleClass().add(isBank ? "role-pill-bank" : "role-pill-admin");
@@ -161,6 +196,12 @@ public final class Sidebar extends VBox {
         items.getChildren().add(item);
     }
 
+    /** Sets or clears a right-side counter pill badge on a nav entry. */
+    public void setBadge(String id, String text, boolean accent) {
+        NavItem item = entries.get(id);
+        if (item != null) item.setBadge(text, accent);
+    }
+
     public void select(String id) {
         activeId = id;
         entries.forEach((key, item) -> item.setActive(key.equals(id)));
@@ -171,8 +212,14 @@ public final class Sidebar extends VBox {
     }
 
     public void setStatus(String text, boolean online) {
-        statusText.setText(text == null ? "" : text);
-        statusDot.setFill(Color.web(online ? Theme.SUCCESS : Theme.WARNING));
+        serverVal.setText(text == null ? "" : text);
+        serverVal.getStyleClass().removeAll("sidebar-meta-online", "sidebar-meta-val");
+        serverVal.getStyleClass().add(online ? "sidebar-meta-online" : "sidebar-meta-val");
+    }
+
+    public void setTelemetryCounts(int pickups, int users) {
+        pickupCountVal.setText(String.valueOf(pickups));
+        userCountVal.setText(String.valueOf(users));
     }
 
     public boolean isCollapsed() {
@@ -183,7 +230,6 @@ public final class Sidebar extends VBox {
         return userCollapsedPreference;
     }
 
-    /** Switches between 232px full sidebar and 68px compact icon rail. */
     public void setCollapsed(boolean collapse) {
         if (this.collapsed == collapse) return;
         this.collapsed = collapse;
@@ -196,8 +242,8 @@ public final class Sidebar extends VBox {
         profileMeta.setVisible(!collapse);
         profileMeta.setManaged(!collapse);
         profileHero.setAlignment(collapse ? Pos.CENTER : Pos.CENTER_LEFT);
-        profileHero.setPadding(collapse ? new Insets(6, 0, 12, 0) : new Insets(6, 8, 12, 8));
-        double avSize = collapse ? 38 : 44;
+        profileHero.setPadding(collapse ? new Insets(4, 0, 12, 0) : new Insets(4, 6, 12, 6));
+        double avSize = collapse ? 38 : 46;
         avatarTile.setMinSize(avSize, avSize);
         avatarTile.setPrefSize(avSize, avSize);
         avatarTile.setMaxSize(avSize, avSize);
@@ -207,10 +253,8 @@ public final class Sidebar extends VBox {
             sec.setManaged(!collapse);
         }
 
-        statusText.setVisible(!collapse);
-        statusText.setManaged(!collapse);
-        statusRow.setAlignment(collapse ? Pos.CENTER : Pos.CENTER_LEFT);
-        statusRow.setPadding(collapse ? new Insets(4, 0, 6, 0) : new Insets(4, 12, 6, 12));
+        telemetryBox.setVisible(!collapse);
+        telemetryBox.setManaged(!collapse);
 
         items.setAlignment(collapse ? Pos.TOP_CENTER : Pos.TOP_LEFT);
         footerBox.setAlignment(collapse ? Pos.CENTER : Pos.CENTER_LEFT);
@@ -224,10 +268,12 @@ public final class Sidebar extends VBox {
 
         private final Label label;
         private final Region spacer = new Region();
+        private final Label badge = new Label();
         private final Circle activeDot = new Circle(3, Color.web(Theme.SUCCESS));
         private final boolean hasActiveDot;
         private final Tooltip tooltip;
-        private boolean active;
+        private boolean hasBadge = false;
+        private boolean collapsed = false;
 
         NavItem(String text, Icon icon, boolean hasActiveDot) {
             super(10);
@@ -245,10 +291,13 @@ public final class Sidebar extends VBox {
             label.setMinWidth(0);
 
             HBox.setHgrow(spacer, Priority.ALWAYS);
+            badge.getStyleClass().add("nav-badge");
+            badge.setVisible(false);
+            badge.setManaged(false);
             activeDot.setOpacity(0);
 
             if (hasActiveDot) {
-                getChildren().addAll(iconNode, label, spacer, activeDot);
+                getChildren().addAll(iconNode, label, spacer, badge, activeDot);
             } else {
                 getChildren().addAll(iconNode, label);
             }
@@ -261,22 +310,29 @@ public final class Sidebar extends VBox {
             tooltip.setText(text);
         }
 
+        void setBadge(String text, boolean accent) {
+            hasBadge = text != null && !text.isBlank();
+            badge.setText(hasBadge ? text : "");
+            badge.getStyleClass().remove("nav-badge-accent");
+            if (accent) badge.getStyleClass().add("nav-badge-accent");
+            syncTrailing();
+        }
+
         void setActive(boolean active) {
-            this.active = active;
             getStyleClass().remove("nav-item-active");
             if (active) getStyleClass().add("nav-item-active");
             activeDot.setOpacity(active ? 1 : 0);
+            syncTrailing();
         }
 
         void setCollapsed(boolean collapsed) {
+            this.collapsed = collapsed;
             label.setVisible(!collapsed);
             label.setManaged(!collapsed);
             spacer.setVisible(!collapsed);
             spacer.setManaged(!collapsed);
-            if (hasActiveDot) {
-                activeDot.setVisible(!collapsed);
-                activeDot.setManaged(!collapsed);
-            }
+            syncTrailing();
+
             setAlignment(collapsed ? Pos.CENTER : Pos.CENTER_LEFT);
             setPadding(collapsed ? new Insets(9, 0, 9, 0) : new Insets(9, 12, 9, 12));
             setMaxWidth(collapsed ? 42 : Double.MAX_VALUE);
@@ -286,6 +342,16 @@ public final class Sidebar extends VBox {
             } else {
                 Tooltip.uninstall(this, tooltip);
             }
+        }
+
+        private void syncTrailing() {
+            if (!hasActiveDot) return;
+            boolean showBadge = !collapsed && hasBadge;
+            badge.setVisible(showBadge);
+            badge.setManaged(showBadge);
+            boolean showDot = !collapsed && !hasBadge;
+            activeDot.setVisible(showDot);
+            activeDot.setManaged(showDot);
         }
     }
 }

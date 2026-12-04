@@ -59,6 +59,9 @@ public enum Icon {
             + " M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"
             + " M3 3l18 18"),
     ARROW_RIGHT("M5 12h14 M13 6l6 6-6 6"),
+    SEARCH("M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35"),
+    SUN("M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41"),
+    MOON("M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"),
     MINIMIZE("M5 12h14"),
     MAXIMIZE("M5 5h14v14H5z"),
     RESTORE("M8 8h11v11H8z M5 16H4V4h12v1"),
@@ -79,7 +82,7 @@ public enum Icon {
 
     /** Creates a scalable stroke icon with an inline stroke colour. */
     public Node node(double size, Color color) {
-        return node(size, color, 1.9);
+        return node(size, color, 1.85);
     }
 
     /** Creates a scalable stroke icon with custom stroke width. */
@@ -87,7 +90,7 @@ public enum Icon {
         SVGPath glyph = new SVGPath();
         glyph.setContent(path);
         glyph.setFill(Color.TRANSPARENT);
-        glyph.setStroke(color == null ? Color.web(Theme.TEXT_MUTED) : color);
+        glyph.setStroke(color == null ? Color.web("#9898A0") : color);
         glyph.setStrokeWidth(strokeWidth);
         glyph.setStrokeLineCap(StrokeLineCap.ROUND);
         glyph.setStrokeLineJoin(StrokeLineJoin.ROUND);

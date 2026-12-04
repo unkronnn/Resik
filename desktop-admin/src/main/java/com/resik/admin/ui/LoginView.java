@@ -6,13 +6,13 @@ import com.resik.admin.ui.design.AppTitleBar;
 import com.resik.admin.ui.design.GlassCanvas;
 import com.resik.admin.ui.design.Icon;
 import com.resik.admin.ui.design.Theme;
-import com.resik.admin.ui.design.Ui;
 import com.resik.admin.ui.design.WindowChrome;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -22,19 +22,27 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.util.Map;
 
 /**
- * Responsive Split-Auth dark login screen topped with the unified frameless {@link AppTitleBar}.
+ * Responsive Split-Auth login screen with unified frameless titlebar, dark/light
+ * theme parity, sculptural dark card artwork on the hero panel, and automatic
+ * single-column collapse on narrower screens.
  */
 public class LoginView {
 
@@ -52,8 +60,9 @@ public class LoginView {
     public LoginView(Stage stage) {
         view = new VBox(0);
         view.getStyleClass().add("app-window");
+        Theme.bindRoot(view);
 
-        // Unified frameless titlebar
+        // Unified frameless titlebar with theme toggle & window controls
         AppTitleBar titleBar = new AppTitleBar();
         titleBar.setStatus(AppConfig.DEMO_MODE ? "Mode Demo" : "VPS Live", true);
         if (stage != null) {
@@ -62,13 +71,9 @@ public class LoginView {
             view.sceneProperty().addListener((obs, oldScene, newScene) -> {
                 if (newScene != null) {
                     newScene.windowProperty().addListener((wObs, oldW, newW) -> {
-                        if (newW instanceof Stage s) {
-                            titleBar.bindStage(s);
-                        }
+                        if (newW instanceof Stage s) titleBar.bindStage(s);
                     });
-                    if (newScene.getWindow() instanceof Stage s) {
-                        titleBar.bindStage(s);
-                    }
+                    if (newScene.getWindow() instanceof Stage s) titleBar.bindStage(s);
                 }
             });
         }
@@ -87,7 +92,7 @@ public class LoginView {
         leftPane.setMinWidth(320);
         HBox.setHgrow(leftPane, Priority.ALWAYS);
 
-        VBox formBox = new VBox(14);
+        VBox formBox = new VBox(15);
         formBox.setAlignment(Pos.CENTER_LEFT);
         formBox.setMaxWidth(368);
         formBox.setPrefWidth(368);
@@ -95,16 +100,16 @@ public class LoginView {
 
         VBox headingBlock = new VBox(5);
         Label titleLabel = new Label("Selamat datang");
-        titleLabel.setStyle("-fx-font-size: 26px; -fx-font-weight: 700; -fx-text-fill: #FFFFFF;");
-        Label subtitleLabel = new Label("Masuk ke konsol Bank Sampah Digital Resik.");
+        titleLabel.getStyleClass().add("auth-heading");
+        Label subtitleLabel = new Label("Masuk ke ruang kerja Bank Sampah Digital Resik.");
         subtitleLabel.setWrapText(true);
-        subtitleLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #8D8D8D;");
+        subtitleLabel.getStyleClass().add("auth-subhead");
         headingBlock.getChildren().addAll(titleLabel, subtitleLabel);
 
         // Optional demo role picker
         VBox roleBlock = new VBox(6);
         Label roleLabel = new Label("Role Demo");
-        roleLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #A1A1AA;");
+        roleLabel.getStyleClass().add("auth-field-label");
         roleCombo = new ComboBox<>(FXCollections.observableArrayList("ADMIN", "BANK_SAMPAH"));
         roleCombo.setValue("ADMIN");
         roleCombo.setMaxWidth(Double.MAX_VALUE);
@@ -116,7 +121,7 @@ public class LoginView {
         // Email input with leading mail icon
         VBox emailBlock = new VBox(6);
         Label emailLabel = new Label("Email");
-        emailLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #A1A1AA;");
+        emailLabel.getStyleClass().add("auth-field-label");
 
         HBox emailWrap = new HBox(10);
         emailWrap.setAlignment(Pos.CENTER_LEFT);
@@ -129,14 +134,14 @@ public class LoginView {
         emailField.setPromptText("admin2@resik.id");
         emailField.getStyleClass().add("auth-input-bare");
         HBox.setHgrow(emailField, Priority.ALWAYS);
-        emailWrap.getChildren().addAll(Icon.MAIL.node(15, Color.web("#6B6B70")), emailField);
+        emailWrap.getChildren().addAll(Icon.MAIL.node(15, Color.web("#71717A")), emailField);
         bindFocusStyle(emailField, emailWrap);
         emailBlock.getChildren().addAll(emailLabel, emailWrap);
 
         // Password input with leading lock icon + show/hide eye toggle
         VBox passBlock = new VBox(6);
         Label passLabel = new Label("Password");
-        passLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #A1A1AA;");
+        passLabel.getStyleClass().add("auth-field-label");
 
         HBox passWrap = new HBox(10);
         passWrap.setAlignment(Pos.CENTER_LEFT);
@@ -172,7 +177,7 @@ public class LoginView {
             eyeBtn.setGraphic((passwordVisible ? Icon.EYE_OFF : Icon.EYE).node(15, Color.web("#A1A1AA")));
         });
 
-        passWrap.getChildren().addAll(Icon.LOCK.node(15, Color.web("#6B6B70")), passInputStack, eyeBtn);
+        passWrap.getChildren().addAll(Icon.LOCK.node(15, Color.web("#71717A")), passInputStack, eyeBtn);
         bindFocusStyle(passwordField, passWrap);
         bindFocusStyle(visiblePassField, passWrap);
         passBlock.getChildren().addAll(passLabel, passWrap);
@@ -185,7 +190,7 @@ public class LoginView {
         errorLabel.setVisible(false);
         errorLabel.setManaged(false);
 
-        // High-contrast crisp white pill CTA ("Masuk →")
+        // High-contrast theme-adaptive pill CTA ("Masuk →")
         loginBtn = new Button();
         loginBtn.getStyleClass().add("auth-cta-pill");
         loginBtn.setMaxWidth(Double.MAX_VALUE);
@@ -193,8 +198,10 @@ public class LoginView {
         loginBtn.setPrefHeight(44);
 
         loginBtnLabel = new Label("Masuk");
-        loginBtnLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: #0C0C0E;");
-        HBox ctaInner = new HBox(8, loginBtnLabel, Icon.ARROW_RIGHT.node(15, Color.web("#0C0C0E"), 2.1));
+        loginBtnLabel.getStyleClass().add("auth-cta-text");
+        Node arrow = Icon.ARROW_RIGHT.node(15, null, 2.1);
+        arrow.getStyleClass().add("auth-cta-arrow");
+        HBox ctaInner = new HBox(8, loginBtnLabel, arrow);
         ctaInner.setAlignment(Pos.CENTER);
         loginBtn.setGraphic(ctaInner);
 
@@ -205,8 +212,8 @@ public class LoginView {
         visiblePassField.setOnAction(e -> submit.run());
 
         Label serverHint = new Label("Endpoint · " + AppConfig.API_BASE_URL);
-        serverHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #52525B;");
-        serverHint.setPadding(new Insets(6, 0, 0, 0));
+        serverHint.getStyleClass().add("auth-server-hint");
+        serverHint.setPadding(new Insets(4, 0, 0, 0));
 
         formBox.getChildren().addAll(
                 headingBlock,
@@ -219,22 +226,34 @@ public class LoginView {
         );
         leftPane.getChildren().add(formBox);
 
-        // ===== Right: Dark Painted Squircle Hero Panel (rounded-l 44px, hides responsively < 840px) =====
-        VBox heroPane = new VBox(20);
-        heroPane.setAlignment(Pos.CENTER_LEFT);
-        heroPane.setPadding(new Insets(42, 44, 42, 48));
+        // ===== Right: Sculptural Dark Painted Squircle Hero Panel =====
+        StackPane heroPane = new StackPane();
         heroPane.getStyleClass().add("auth-hero-panel");
         HBox.setHgrow(heroPane, Priority.ALWAYS);
 
-        // Top brand row inside hero
+        // Clip decorative layered cards cleanly inside the floating rounded hero monolith
+        Rectangle heroClip = new Rectangle();
+        heroClip.widthProperty().bind(heroPane.widthProperty());
+        heroClip.heightProperty().bind(heroPane.heightProperty());
+        heroClip.setArcWidth(56);
+        heroClip.setArcHeight(56);
+        heroPane.setClip(heroClip);
+        HBox.setMargin(heroPane, new Insets(14, 14, 14, 0));
+
+        Pane artworkLayer = buildHeroArtwork(heroPane);
+
+        VBox heroContent = new VBox(18);
+        heroContent.setAlignment(Pos.CENTER_LEFT);
+        heroContent.setPadding(new Insets(38, 44, 38, 48));
+
         HBox heroBrand = new HBox(10);
         heroBrand.setAlignment(Pos.CENTER_LEFT);
         StackPane heroLogoBox = new StackPane();
         heroLogoBox.setMinSize(32, 32);
         heroLogoBox.setPrefSize(32, 32);
         heroLogoBox.setMaxSize(32, 32);
-        heroLogoBox.setStyle("-fx-background-color: #1C1C1F; -fx-background-radius: 10;"
-                + " -fx-border-color: rgba(255,255,255,0.08); -fx-border-width: 1; -fx-border-radius: 10;");
+        heroLogoBox.setStyle("-fx-background-color: rgba(28,28,31,0.92); -fx-background-radius: 10;"
+                + " -fx-border-color: rgba(255,255,255,0.10); -fx-border-width: 1; -fx-border-radius: 10;");
         var logoStream = getClass().getResourceAsStream("/resik-logo.png");
         if (logoStream != null) {
             ImageView logoView = new ImageView(new Image(logoStream));
@@ -256,57 +275,106 @@ public class LoginView {
 
         HBox statusChip = new HBox(8);
         statusChip.setAlignment(Pos.CENTER_LEFT);
-        statusChip.setPadding(new Insets(6, 13, 6, 12));
+        statusChip.setPadding(new Insets(5, 13, 5, 11));
         statusChip.setMaxWidth(Region.USE_PREF_SIZE);
         statusChip.setStyle("-fx-background-color: rgba(23,201,100,0.12); -fx-background-radius: 999;"
                 + " -fx-border-color: rgba(23,201,100,0.28); -fx-border-radius: 999; -fx-border-width: 1;");
-        Circle pulse = new Circle(3.5, Color.web(Theme.SUCCESS));
+        Circle pulse = new Circle(3.3, Color.web(Theme.SUCCESS));
         Label statusLbl = new Label("PostgreSQL 16 · WebSocket Live");
         statusLbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: #17C964;");
         statusChip.getChildren().addAll(pulse, statusLbl);
 
-        Label heroTitle = new Label("Kendali Operasional\nBank Sampah Digital.");
+        Label heroTitle = new Label("Cara cerdas\nkelola Bank\nSampah Digital.");
         heroTitle.setWrapText(true);
-        heroTitle.setStyle("-fx-font-size: 32px; -fx-font-weight: 700; -fx-text-fill: #FFFFFF;");
+        heroTitle.setStyle("-fx-font-size: 36px; -fx-font-weight: 700; -fx-text-fill: #FFFFFF;");
 
-        Label heroSub = new Label("Kelola penjemputan, penimbangan terverifikasi, buku besar dompet, pembatalan transaksi, dan ekspor laporan periode dalam satu aplikasi.");
+        Label heroSub = new Label("Pantau penjemputan, penimbangan terverifikasi, buku besar dompet, dan ekspor laporan CSV/PDF dari satu panel.");
         heroSub.setWrapText(true);
-        heroSub.setStyle("-fx-font-size: 13px; -fx-text-fill: #8D8D8D;");
-
-        HBox miniMetrics = new HBox(12);
-        VBox m1 = heroMetric("Terverifikasi", "Ledger Dompet & Void");
-        VBox m2 = heroMetric("Real-Time", "Chat & Laporan PDF");
-        HBox.setHgrow(m1, Priority.ALWAYS);
-        HBox.setHgrow(m2, Priority.ALWAYS);
-        miniMetrics.getChildren().addAll(m1, m2);
+        heroSub.setMaxWidth(380);
+        heroSub.setStyle("-fx-font-size: 13px; -fx-text-fill: #9898A0;");
 
         Region bottomSpacer = new Region();
         VBox.setVgrow(bottomSpacer, Priority.ALWAYS);
 
-        Label heroFoot = new Label("Resik Desktop Admin · v3.8 · Bank Sampah Digital");
-        heroFoot.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #6B6B70;");
+        Label heroFoot = new Label("Resik Desktop Admin · v3.8.2 · Bank Sampah Digital");
+        heroFoot.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #71717A;");
 
-        heroPane.getChildren().addAll(heroBrand, topSpacer, statusChip, heroTitle, heroSub, miniMetrics, bottomSpacer, heroFoot);
+        heroContent.getChildren().addAll(heroBrand, topSpacer, statusChip, heroTitle, heroSub, bottomSpacer, heroFoot);
+        heroPane.getChildren().addAll(artworkLayer, heroContent);
 
         splitRoot.getChildren().addAll(leftPane, heroPane);
         bodyStack.getChildren().add(splitRoot);
 
         view.getChildren().addAll(titleBar, bodyStack);
 
-        // True responsive layout: collapse hero panel smoothly below 840px width
         view.widthProperty().addListener((obs, oldW, newW) -> {
             double w = newW.doubleValue();
             boolean showHero = w >= 840;
             heroPane.setVisible(showHero);
             heroPane.setManaged(showHero);
             if (showHero) {
-                double heroW = Math.max(360, Math.min(540, w * 0.48));
+                double heroW = Math.max(380, Math.min(560, w * 0.49));
                 heroPane.setPrefWidth(heroW);
                 heroPane.setMaxWidth(heroW);
-                heroPane.setMinWidth(340);
+                heroPane.setMinWidth(360);
             }
             titleBar.setCompact(w < 740);
         });
+    }
+
+    /** Creates layered metallic card silhouettes behind the hero text for depth. */
+    private static Pane buildHeroArtwork(StackPane host) {
+        Pane pane = new Pane();
+        pane.setMouseTransparent(true);
+
+        Circle emeraldGlow = new Circle(220);
+        emeraldGlow.setFill(new RadialGradient(0, 0, 0.5, 0.5, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.rgb(23, 201, 100, 0.14)),
+                new Stop(0.6, Color.rgb(0, 111, 238, 0.05)),
+                new Stop(1, Color.TRANSPARENT)));
+
+        Rectangle cardBack = glassSlab(210, 310, 0.05, 0.10, -10);
+        Rectangle cardMid = glassSlab(215, 320, 0.08, 0.15, -5);
+        Rectangle cardFront = glassSlab(220, 330, 0.11, 0.22, -1);
+
+        pane.getChildren().addAll(emeraldGlow, cardBack, cardMid, cardFront);
+
+        Runnable position = () -> {
+            double w = host.getWidth();
+            double h = host.getHeight();
+            if (w <= 0 || h <= 0) return;
+            emeraldGlow.setCenterX(w * 0.78);
+            emeraldGlow.setCenterY(h * 0.30);
+
+            double cx = w * 0.52;
+            double cy = h * 0.18;
+            cardBack.setLayoutX(cx + 46);
+            cardBack.setLayoutY(cy - 18);
+            cardMid.setLayoutX(cx + 12);
+            cardMid.setLayoutY(cy + 14);
+            cardFront.setLayoutX(cx - 26);
+            cardFront.setLayoutY(cy + 46);
+        };
+        host.widthProperty().addListener((o, a, b) -> position.run());
+        host.heightProperty().addListener((o, a, b) -> position.run());
+        return pane;
+    }
+
+    private static Rectangle glassSlab(double w, double h, double fillAlpha, double strokeAlpha, double rotateDeg) {
+        Rectangle r = new Rectangle(w, h);
+        r.setArcWidth(32);
+        r.setArcHeight(32);
+        r.setRotate(rotateDeg);
+        r.setFill(new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.rgb(38, 42, 48, fillAlpha + 0.35)),
+                new Stop(0.55, Color.rgb(16, 17, 20, 0.72)),
+                new Stop(1, Color.rgb(10, 11, 13, 0.90))));
+        r.setStroke(new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.rgb(255, 255, 255, strokeAlpha)),
+                new Stop(0.5, Color.rgb(255, 255, 255, 0.03)),
+                new Stop(1, Color.rgb(255, 255, 255, strokeAlpha * 0.6))));
+        r.setStrokeWidth(1.2);
+        return r;
     }
 
     private static void bindFocusStyle(TextField field, HBox wrapper) {
@@ -314,21 +382,6 @@ public class LoginView {
             wrapper.getStyleClass().remove("auth-input-wrap-focused");
             if (focused) wrapper.getStyleClass().add("auth-input-wrap-focused");
         });
-    }
-
-    private VBox heroMetric(String title, String caption) {
-        VBox box = new VBox(3);
-        box.setMinWidth(0);
-        box.setPadding(new Insets(12, 16, 12, 16));
-        box.setStyle("-fx-background-color: rgba(28,28,31,0.85); -fx-background-radius: 16;"
-                + " -fx-border-color: rgba(255,255,255,0.07); -fx-border-width: 1; -fx-border-radius: 16;");
-        Label t = new Label(title);
-        t.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: #FFFFFF;");
-        Label c = new Label(caption);
-        c.setWrapText(true);
-        c.setStyle("-fx-font-size: 11px; -fx-text-fill: #8D8D8D;");
-        box.getChildren().addAll(t, c);
-        return box;
     }
 
     private void handleLogin(String email, String password) {
@@ -426,7 +479,10 @@ public class LoginView {
         double w = Math.min(1320, vb.getWidth() - 48);
         double h = Math.min(820, vb.getHeight() - 48);
 
-        Scene scene = new Scene(dashboard.getView(), w, h, Color.web("#0C0C0E"));
+        Scene scene = new Scene(dashboard.getView(), w, h,
+                Color.web(Theme.isDarkMode() ? Theme.CANVAS_TOP : Theme.CANVAS_LIGHT));
+        Theme.darkModeProperty().addListener((obs, o, dark) ->
+                scene.setFill(Color.web(dark ? Theme.CANVAS_TOP : Theme.CANVAS_LIGHT)));
         var css = getClass().getResource("/style.css");
         if (css != null) scene.getStylesheets().add(css.toExternalForm());
 

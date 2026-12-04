@@ -14,6 +14,8 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.ColumnConstraints;
@@ -27,7 +29,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
-/** Factory methods and responsive layout builders for Resik Desktop Admin. */
+/** Factory methods, styled table cell renderers, and responsive layout builders. */
 public final class Ui {
 
     private Ui() { }
@@ -51,9 +53,104 @@ public final class Ui {
         return box;
     }
 
+    /** Wraps a TableView inside a bento card with an integrated header and optional toolbar. */
+    public static VBox tableCard(String title, String subtitle, Node headerRight, Node subToolbar, TableView<?> table) {
+        VBox card = new VBox(0);
+        card.setMinWidth(0);
+        card.setMaxWidth(Double.MAX_VALUE);
+        card.getStyleClass().add("glass-card");
+        VBox.setVgrow(card, Priority.ALWAYS);
+
+        VBox headerWrap = new VBox(12);
+        headerWrap.setPadding(new Insets(18, 20, 14, 20));
+
+        HBox topRow = new HBox(12);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        VBox titleBox = cardHeader(title, subtitle);
+        HBox.setHgrow(titleBox, Priority.ALWAYS);
+        topRow.getChildren().add(titleBox);
+        if (headerRight != null) {
+            topRow.getChildren().add(headerRight);
+        }
+        headerWrap.getChildren().add(topRow);
+        if (subToolbar != null) {
+            headerWrap.getChildren().add(subToolbar);
+        }
+
+        table.getStyleClass().remove("table-glass");
+        if (!table.getStyleClass().contains("table-glass-embedded")) {
+            table.getStyleClass().add("table-glass-embedded");
+        }
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        card.getChildren().addAll(headerWrap, table);
+        return card;
+    }
+
+    /* ---------- unified 4-cell summary strip (report overview) ---------- */
+
+    public record StripMetric(String label, String value, String sub, String valueColor) { }
+
+    public static GridPane summaryStrip(List<StripMetric> metrics, ReadOnlyDoubleProperty widthProp) {
+        GridPane strip = new GridPane();
+        strip.getStyleClass().add("summary-strip");
+        strip.setMinWidth(0);
+        strip.setMaxWidth(Double.MAX_VALUE);
+
+        Runnable layout = () -> {
+            double w = widthProp == null ? 1200 : widthProp.get();
+            int cols = w >= 820 ? Math.min(4, metrics.size()) : (w >= 460 ? 2 : 1);
+            strip.getChildren().clear();
+            strip.getColumnConstraints().clear();
+            for (int c = 0; c < cols; c++) {
+                ColumnConstraints cc = new ColumnConstraints();
+                cc.setPercentWidth(100.0 / cols);
+                cc.setHgrow(Priority.ALWAYS);
+                cc.setFillWidth(true);
+                strip.getColumnConstraints().add(cc);
+            }
+            for (int i = 0; i < metrics.size(); i++) {
+                StripMetric m = metrics.get(i);
+                VBox cell = new VBox(5);
+                cell.setMinWidth(0);
+                boolean isLastCol = (i % cols) == (cols - 1);
+                cell.getStyleClass().add(isLastCol ? "strip-cell-last" : "strip-cell");
+
+                Label lbl = new Label(m.label());
+                lbl.getStyleClass().add("strip-label");
+
+                Label val = new Label(m.value());
+                val.getStyleClass().add("strip-value");
+                if (m.valueColor() != null && !m.valueColor().isBlank()) {
+                    val.setStyle("-fx-text-fill: " + m.valueColor() + ";");
+                }
+
+                Label sub = new Label(m.sub());
+                sub.getStyleClass().add("strip-sub");
+
+                cell.getChildren().addAll(lbl, val, sub);
+                GridPane.setHgrow(cell, Priority.ALWAYS);
+                strip.add(cell, i % cols, i / cols);
+            }
+        };
+
+        layout.run();
+        if (widthProp != null) {
+            final int[] lastCols = {-1};
+            widthProp.addListener((obs, oldV, newV) -> {
+                double w = newV.doubleValue();
+                int cols = w >= 820 ? Math.min(4, metrics.size()) : (w >= 460 ? 2 : 1);
+                if (cols != lastCols[0]) {
+                    lastCols[0] = cols;
+                    layout.run();
+                }
+            });
+        }
+        return strip;
+    }
+
     /* ---------- responsive layout helpers ---------- */
 
-    /** Wrapping toolbar that never clips buttons on narrower windows. */
     public static FlowPane toolbar(Node... nodes) {
         FlowPane pane = new FlowPane(8, 8);
         pane.setAlignment(Pos.CENTER_LEFT);
@@ -65,15 +162,11 @@ public final class Ui {
         return pane;
     }
 
-    /**
-     * Responsive bento grid that automatically reflows between 4 columns, 2 columns,
-     * and 1 column based on container width with equal percentage widths.
-     */
     public static GridPane responsiveGrid(List<? extends Node> nodes, ReadOnlyDoubleProperty widthProp,
                                           double fourColMinWidth, double twoColMinWidth) {
         GridPane grid = new GridPane();
-        grid.setHgap(12);
-        grid.setVgap(12);
+        grid.setHgap(14);
+        grid.setVgap(14);
         grid.setMinWidth(0);
         grid.setMaxWidth(Double.MAX_VALUE);
 
@@ -120,10 +213,54 @@ public final class Ui {
         return grid;
     }
 
-    /**
-     * Responsive 2-column split (e.g. 58% / 42%) that automatically
-     * stacks vertically below {@code breakpoint} width.
-     */
+    /** Responsive 3-column bento row that collapses to 2 cols then 1 col. */
+    public static GridPane responsiveThreeCol(List<? extends Node> nodes, ReadOnlyDoubleProperty widthProp) {
+        GridPane grid = new GridPane();
+        grid.setHgap(14);
+        grid.setVgap(14);
+        grid.setMinWidth(0);
+        grid.setMaxWidth(Double.MAX_VALUE);
+
+        Runnable layout = () -> {
+            double w = widthProp == null ? 1200 : widthProp.get();
+            int cols = w >= 860 ? Math.min(3, nodes.size()) : (w >= 540 ? Math.min(2, nodes.size()) : 1);
+            if (cols <= 0) cols = 1;
+            grid.getChildren().clear();
+            grid.getColumnConstraints().clear();
+            for (int c = 0; c < cols; c++) {
+                ColumnConstraints cc = new ColumnConstraints();
+                cc.setPercentWidth(100.0 / cols);
+                cc.setHgrow(Priority.ALWAYS);
+                cc.setFillWidth(true);
+                grid.getColumnConstraints().add(cc);
+            }
+            for (int i = 0; i < nodes.size(); i++) {
+                Node n = nodes.get(i);
+                if (n instanceof Region r) {
+                    r.setMinWidth(0);
+                    r.setMaxWidth(Double.MAX_VALUE);
+                }
+                GridPane.setHgrow(n, Priority.ALWAYS);
+                GridPane.setFillWidth(n, true);
+                grid.add(n, i % cols, i / cols);
+            }
+        };
+
+        layout.run();
+        if (widthProp != null) {
+            final int[] lastCols = {-1};
+            widthProp.addListener((obs, oldV, newV) -> {
+                double w = newV.doubleValue();
+                int cols = w >= 860 ? Math.min(3, nodes.size()) : (w >= 540 ? Math.min(2, nodes.size()) : 1);
+                if (cols != lastCols[0]) {
+                    lastCols[0] = cols;
+                    layout.run();
+                }
+            });
+        }
+        return grid;
+    }
+
     public static GridPane responsiveSplit(Node left, Node right, ReadOnlyDoubleProperty widthProp,
                                            double breakpoint, double leftPercent) {
         GridPane grid = new GridPane();
@@ -184,6 +321,22 @@ public final class Ui {
         return grid;
     }
 
+    public static HBox pageHeaderRow(PageHeader header, Node... rightActions) {
+        HBox.setHgrow(header, Priority.ALWAYS);
+        header.setMinWidth(0);
+        HBox row = new HBox(16);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setMinWidth(0);
+        row.getChildren().add(header);
+        if (rightActions != null && rightActions.length > 0) {
+            FlowPane actions = toolbar(rightActions);
+            actions.setAlignment(Pos.CENTER_RIGHT);
+            actions.setPrefWrapLength(620);
+            row.getChildren().add(actions);
+        }
+        return row;
+    }
+
     public static HBox row() {
         HBox box = new HBox(12);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -198,7 +351,6 @@ public final class Ui {
         return box;
     }
 
-    /** A nested dark row used for list entries inside cards. */
     public static HBox rowCard() {
         return rowCard(16);
     }
@@ -223,6 +375,72 @@ public final class Ui {
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         return spacer;
+    }
+
+    /* ---------- styled TableView cell factories ---------- */
+
+    /** Renders every cell in this string column as a colour-coded pill badge. */
+    public static <T> void statusColumn(TableColumn<T, String> column) {
+        column.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.isBlank()) {
+                    setGraphic(null);
+                    setText(null);
+                } else {
+                    setText(null);
+                    setGraphic(statusBadge(item));
+                }
+            }
+        });
+    }
+
+    /** Renders monospace bold IDs inside a table column. */
+    public static <T> void monoColumn(TableColumn<T, String> column, boolean bold) {
+        column.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    setStyle("-fx-font-family: 'Consolas', 'Courier New', monospace;"
+                            + (bold ? " -fx-font-weight: 700;" : ""));
+                }
+            }
+        });
+    }
+
+    /** Renders monetary / numeric amounts in monospace tabular alignment with optional emerald colour. */
+    public static <T> void moneyColumn(TableColumn<T, String> column, boolean emerald) {
+        column.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    String colorCss = (emerald && !"-".equals(item)) ? " -fx-text-fill: #17C964;" : "";
+                    setStyle("-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-weight: 700;" + colorCss);
+                }
+            }
+        });
+    }
+
+    /** Creates a compact pill legend chip for charts. */
+    public static HBox chartLegendChip(String text, Color dotColor) {
+        Circle dot = new Circle(3.8, dotColor);
+        Label lbl = new Label(text);
+        lbl.getStyleClass().add("chart-legend-text");
+        HBox chip = new HBox(7, dot, lbl);
+        chip.setAlignment(Pos.CENTER_LEFT);
+        chip.getStyleClass().add("chart-legend-chip");
+        return chip;
     }
 
     /* ---------- text ---------- */
@@ -264,7 +482,6 @@ public final class Ui {
         return label;
     }
 
-    /** The heading block used at the top of a card. */
     public static VBox cardHeader(String title, String description) {
         VBox head = new VBox(3);
         head.setMinWidth(0);
@@ -299,6 +516,14 @@ public final class Ui {
     public static TextField textField(String prompt) {
         TextField field = textField();
         field.setPromptText(prompt);
+        return field;
+    }
+
+    /** Creates a rounded-full pill search input styled for table headers. */
+    public static TextField searchField(String prompt) {
+        TextField field = textField(prompt);
+        field.getStyleClass().add("input-pill");
+        field.setPrefWidth(260);
         return field;
     }
 
@@ -346,6 +571,14 @@ public final class Ui {
         table.setMaxWidth(Double.MAX_VALUE);
         VBox.setVgrow(table, Priority.ALWAYS);
         table.getStyleClass().add("table-glass");
+        VBox placeholder = new VBox(4);
+        placeholder.setAlignment(Pos.CENTER);
+        Label phTitle = new Label("Belum ada data");
+        phTitle.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: -resik-text-secondary;");
+        Label phSub = new Label("Data akan tampil otomatis saat transaksi tersedia.");
+        phSub.setStyle("-fx-font-size: 11.5px; -fx-text-fill: -resik-text-muted;");
+        placeholder.getChildren().addAll(phTitle, phSub);
+        table.setPlaceholder(placeholder);
         return table;
     }
 
@@ -361,7 +594,7 @@ public final class Ui {
                 + " -fx-border-color: " + style.border() + ";"
                 + " -fx-border-width: 1;"
                 + " -fx-border-radius: 999;"
-                + " -fx-padding: 4 11;"
+                + " -fx-padding: 3 10;"
                 + " -fx-font-size: 10.5px;"
                 + " -fx-font-weight: 700;");
         return badge;
