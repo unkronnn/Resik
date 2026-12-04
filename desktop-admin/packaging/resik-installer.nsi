@@ -1,14 +1,14 @@
-; Resik Desktop Admin — NSIS Windows Installer Script (v3.8.3)
+; Resik Desktop Admin — NSIS Windows Installer Script (v3.8.4)
 ; Prerequisites:
 ;   1. mvn -B -DskipTests package   (produces target/resik-desktop-1.0.0.jar)
-;   2. jpackage --type app-image --name ResikAdmin --app-version 3.8.3 \
+;   2. jpackage --type app-image --name ResikAdmin --app-version 3.8.4 \
 ;        --icon src/main/resources/resik-icon.ico --input target \
 ;        --main-jar resik-desktop-1.0.0.jar --main-class com.resik.admin.Launcher \
 ;        --runtime-image <PATH_TO_JRE_17> --dest target/app-image
 ;   3. makensis packaging/resik-installer.nsi
 
 !define APPNAME "Resik"
-!define APPVERSION "3.8.3"
+!define APPVERSION "3.8.4"
 
 Name "${APPNAME} Admin ${APPVERSION}"
 OutFile "..\target\Resik-Admin-Setup-v${APPVERSION}.exe"

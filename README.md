@@ -133,7 +133,7 @@ Resik/
 │   ├── laporan/                      # Laporan PBO & Catatan Evaluasi Sistem (PDF)
 │   ├── presentasi/                   # Slide presentasi UTS PBO (PDF)
 │   ├── previews/                     # Interactive web preview (Desktop & Android)
-│   ├── screenshots/                  # Screenshot UI aplikasi terbaru (v3.8.3)
+│   ├── screenshots/                  # Screenshot UI aplikasi terbaru (v3.8.4)
 │   └── screenshots-pertemuan/        # Dokumentasi kode Pertemuan 9–12
 ├── scripts/
 │   └── deploy.sh             # Script deployment otomatis ke VPS
@@ -149,8 +149,8 @@ Resik/
 
 | Platform | File | Kebutuhan Sistem |
 |----------|------|-------------------|
-| **Windows (Installer)** | `Resik-Admin-Setup-v3.8.3.exe` | Windows 10/11 (x64), NSIS installer **bundle JRE 17 + OpenJFX 21** (tanpa install Java) |
-| **Desktop (Fat JAR)** | `Resik-Admin-v3.8.3.jar` | Java 17+ (`java -jar Resik-Admin-v3.8.3.jar`) |
+| **Windows (Installer)** | `Resik-Admin-Setup-v3.8.4.exe` | Windows 10/11 (x64), NSIS installer **bundle JRE 17 + OpenJFX 21** (tanpa install Java) |
+| **Desktop (Fat JAR)** | `Resik-Admin-v3.8.4.jar` | Java 17+ (`java -jar Resik-Admin-v3.8.4.jar`) |
 | **Android (APK)** | `Resik-Android-v3.8.1.apk` | Android 7.0+ (API 24–34) |
 | **Backend API** | Build dari `backend-api/` atau Docker | Java 17+, PostgreSQL 16, Docker Compose |
 
