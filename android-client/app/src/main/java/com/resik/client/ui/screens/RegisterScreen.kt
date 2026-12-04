@@ -3,9 +3,11 @@ package com.resik.client.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,9 +38,10 @@ fun RegisterScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgLight)
-            .padding(horizontal = 28.dp)
-            .padding(top = 48.dp, bottom = 32.dp),
+            .background(CanvasTop)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 44.dp, bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Logo
@@ -47,9 +50,9 @@ fun RegisterScreen(
             contentDescription = "Resik Logo",
             modifier = Modifier
                 .size(72.dp)
-                .clip(CircleShape)
-                .background(BgWhite)
-                .padding(6.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(ObsidianSurface2)
+                .padding(8.dp)
         )
         Spacer(Modifier.height(12.dp))
         Text("Buat Akun Baru", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)

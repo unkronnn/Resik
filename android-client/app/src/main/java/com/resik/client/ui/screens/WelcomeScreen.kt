@@ -26,7 +26,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    listOf(GreenDark, GreenPrimary, GreenLight)
+                    listOf(CanvasTop, ObsidianCard, CanvasBottom)
                 )
             ),
         contentAlignment = Alignment.Center
@@ -39,37 +39,37 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
             // Logo
             Box(
                 modifier = Modifier
-                    .size(120.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(GreenPrimary, GreenLight))),
+                    .size(112.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(ObsidianSurface2),
                 contentAlignment = Alignment.Center
             ) {
-                Image(painter = painterResource(R.drawable.ic_logo), contentDescription = "Resik Logo", modifier = Modifier.size(80.dp))
+                Image(painter = painterResource(R.drawable.ic_logo), contentDescription = "Resik Logo", modifier = Modifier.size(68.dp))
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("RESIK", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = BgWhite, letterSpacing = 2.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Bank Sampah Digital", fontSize = 16.sp, color = GreenMint)
+            Spacer(modifier = Modifier.height(18.dp))
+            Text("RESIK", fontSize = 38.sp, fontWeight = FontWeight.Bold, color = TextPrimary, letterSpacing = 1.5.sp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Bank Sampah Digital", fontSize = 15.sp, color = GreenLight, fontWeight = FontWeight.SemiBold)
 
             Spacer(modifier = Modifier.weight(1f))
 
             Text(
-                "Kelola sampah, hemat lingkungan,\ndapatkan poin reward",
-                fontSize = 14.sp,
-                color = GreenMint,
+                "Kelola sampah, pantau GPS real-time,\ndapatkan saldo dan poin reward",
+                fontSize = 13.5.sp,
+                color = TextSecondary,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             Button(
                 onClick = onGetStarted,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BgWhite)
+                    .height(54.dp),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary)
             ) {
-                Text("Mulai", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = GreenPrimary)
+                Text("Mulai", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BgWhite)
             }
             Spacer(modifier = Modifier.height(24.dp))
         }

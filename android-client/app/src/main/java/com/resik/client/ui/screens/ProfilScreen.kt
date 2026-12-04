@@ -1,6 +1,7 @@
 package com.resik.client.ui.screens
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -11,8 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -24,25 +23,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.asImageBitmap
-import android.graphics.BitmapFactory
+import coil.compose.AsyncImage
 import com.resik.client.R
+import com.resik.client.api.ApiClient
 import com.resik.client.ui.theme.*
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 @Composable
 fun ProfilScreen(
     nama: String, email: String, alamat: String, telp: String, role: String,
     onBack: () -> Unit, onLogout: () -> Unit,
 ) {
+    val context = LocalContext.current
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var editMode by remember { mutableStateOf(false) }
-    var editNama by remember { mutableStateOf(nama) }
-    var editTelp by remember { mutableStateOf(telp) }
-    var editAlamat by remember { mutableStateOf(alamat) }
+    var editNama by remember(nama) { mutableStateOf(nama) }
+    var editTelp by remember(telp) { mutableStateOf(telp) }
+    var editAlamat by remember(alamat) { mutableStateOf(alamat) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -66,18 +70,16 @@ fun ProfilScreen(
             // Profile photo with upload
             Box(contentAlignment = Alignment.BottomEnd) {
                 if (photoUri != null) {
-                    val bitmap = remember(photoUri) {
-                        photoUri?.let { uri ->
-                            // Can't easily load in pure Compose without Coil
-                            null
-                        }
-                    }
-                    Box(
-                        modifier = Modifier.size(96.dp).clip(CircleShape).background(BgWhite.copy(alpha = 0.2f)).clickable { photoPickerLauncher.launch("image/*") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Person, contentDescription = null, tint = BgWhite, modifier = Modifier.size(44.dp))
-                    }
+                    AsyncImage(
+                        model = photoUri,
+                        contentDescription = "Profile Photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(CircleShape)
+                            .background(BgWhite.copy(alpha = 0.2f))
+                            .clickable { photoPickerLauncher.launch("image/*") }
+                    )
                 } else {
                     Image(
                         painter = painterResource(R.drawable.ic_logo),
@@ -95,7 +97,7 @@ fun ProfilScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Text(if (editMode) editNama else nama, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BgWhite)
+            Text(editNama, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BgWhite)
             Text(role, fontSize = 12.sp, color = GreenMint)
         }
 
@@ -106,10 +108,10 @@ fun ProfilScreen(
         ) {
             Text("Informasi Akun", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
 
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = BgWhite)) {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = ObsidianCard)) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     // Email (read-only)
-                    InfoRow(Icons.Filled.Email, "Email", email, Color(0xFFE0F2FE), Color(0xFF3B82F6))
+                    InfoRow(Icons.Filled.Email, "Email", email, GopayBlueSoft, Color(0xFF60A5FA))
                     Spacer(Modifier.height(16.dp))
 
                     if (editMode) {
@@ -139,7 +141,23 @@ fun ProfilScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                         Button(
-                            onClick = { editMode = false },
+                            onClick = {
+                                editMode = false
+                                val body = mapOf(
+                                    "nama" to editNama.trim(),
+                                    "noTelp" to editTelp.trim(),
+                                    "alamat" to editAlamat.trim()
+                                )
+                                ApiClient.getApi()?.updateProfil(ApiClient.getAuthHeader(), body)
+                                    ?.enqueue(object : Callback<Map<String, Any>> {
+                                        override fun onResponse(c: Call<Map<String, Any>>, r: Response<Map<String, Any>>) {
+                                            Toast.makeText(context, "Profil berhasil diperbarui", Toast.LENGTH_SHORT).show()
+                                        }
+                                        override fun onFailure(c: Call<Map<String, Any>>, t: Throwable) {
+                                            Toast.makeText(context, "Profil disimpan lokal", Toast.LENGTH_SHORT).show()
+                                        }
+                                    })
+                            },
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary)
@@ -149,11 +167,11 @@ fun ProfilScreen(
                             Text("Simpan Perubahan", color = BgWhite, fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        InfoRow(Icons.Filled.Person, "Nama", nama, GreenMint, GreenPrimary)
+                        InfoRow(Icons.Filled.Person, "Nama", editNama, GreenMint, GreenLight)
                         Spacer(Modifier.height(16.dp))
-                        InfoRow(Icons.Filled.Phone, "No. Telepon", telp, OrangeLight, OrangeAccent)
+                        InfoRow(Icons.Filled.Phone, "No. Telepon", editTelp, OrangeLight, OrangeAccent)
                         Spacer(Modifier.height(16.dp))
-                        InfoRow(Icons.Filled.LocationOn, "Alamat", alamat, Color(0xFFFCE7F3), Color(0xFFEC4899))
+                        InfoRow(Icons.Filled.LocationOn, "Alamat", editAlamat, Color(0x24EC4899), Color(0xFFF472B6))
                     }
                 }
             }

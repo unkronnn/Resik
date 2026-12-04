@@ -3,9 +3,14 @@ package com.resik.client.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,9 +41,10 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgLight)
-            .padding(horizontal = 28.dp)
-            .padding(top = 60.dp, bottom = 32.dp),
+            .background(CanvasTop)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 56.dp, bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Logo
@@ -47,13 +53,13 @@ fun LoginScreen(
             contentDescription = "Resik Logo",
             modifier = Modifier
                 .size(80.dp)
-                .clip(CircleShape)
-                .background(BgWhite)
-                .padding(8.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(ObsidianSurface2)
+                .padding(10.dp)
         )
         Spacer(Modifier.height(12.dp))
-        Text("Resik", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = GreenPrimary)
-        Text("Bank Sampah Digital", fontSize = 13.sp, color = TextSecondary)
+        Text("Resik", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+        Text("Bank Sampah Digital · Obsidian", fontSize = 13.sp, color = TextSecondary)
         Spacer(Modifier.height(32.dp))
 
         // Email
@@ -88,8 +94,12 @@ fun LoginScreen(
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
-                    TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Text(if (passwordVisible) "🙈" else "👁", fontSize = 16.sp)
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = if (passwordVisible) "Sembunyikan password" else "Tampilkan password",
+                            tint = TextSecondary
+                        )
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
