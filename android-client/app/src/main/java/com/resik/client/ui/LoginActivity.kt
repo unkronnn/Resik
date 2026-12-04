@@ -51,7 +51,11 @@ class LoginActivity : ComponentActivity() {
                                         val auth = r.body()!!
                                         ApiClient.saveToken(auth.token)
                                         ApiClient.saveUserId(auth.userId)
-                                        startActivity(Intent(this@LoginActivity, MainActivity::class.java))
+                                        ApiClient.saveRole(auth.role)
+                                        val intent = Intent(this@LoginActivity, MainActivity::class.java).apply {
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                        }
+                                        startActivity(intent)
                                         finish()
                                     } else {
                                         error = "Login gagal. Periksa email & password."

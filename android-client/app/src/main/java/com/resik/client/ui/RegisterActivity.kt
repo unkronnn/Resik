@@ -21,6 +21,7 @@ import retrofit2.Response
 class RegisterActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ApiClient.ensureInit(this)
         setContent {
             ResikTheme {
                 var isLoading by remember { mutableStateOf(false) }
@@ -42,7 +43,11 @@ class RegisterActivity : ComponentActivity() {
                                         val auth = r.body()!!
                                         ApiClient.saveToken(auth.token)
                                         ApiClient.saveUserId(auth.userId)
-                                        startActivity(Intent(this@RegisterActivity, MainActivity::class.java))
+                                        ApiClient.saveRole(auth.role)
+                                        val intent = Intent(this@RegisterActivity, MainActivity::class.java).apply {
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                        }
+                                        startActivity(intent)
                                         finish()
                                     } else {
                                         error = "Email sudah terdaftar"

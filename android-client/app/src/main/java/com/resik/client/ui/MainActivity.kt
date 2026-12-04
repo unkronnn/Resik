@@ -16,33 +16,20 @@ import retrofit2.Callback
 import retrofit2.Response
 
 class MainActivity : ComponentActivity() {
+    private var userName by mutableStateOf("Warga Resik")
+    private var saldo by mutableStateOf("Rp 0")
+    private var poin by mutableStateOf("0")
+    private var role by mutableStateOf("MASYARAKAT")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        var userName by mutableStateOf("Loading...")
-        var saldo by mutableStateOf("Rp 0")
-        var poin by mutableStateOf("0")
-        var role by mutableStateOf("")
-
-        ApiClient.getApi().getMe(ApiClient.getAuthHeader())
-            .enqueue(object : Callback<Map<String, Any>> {
-                override fun onResponse(c: Call<Map<String, Any>>, r: Response<Map<String, Any>>) {
-                    if (r.isSuccessful && r.body() != null) {
-                        val user = r.body()!!
-                        userName = user["nama"]?.toString() ?: "User"
-                        saldo = "Rp ${user["saldoDompet"] ?: 0}"
-                        poin = (user["poinReward"] ?: 0).toString()
-                        role = user["role"]?.toString() ?: "MASYARAKAT"
-                    }
-                }
-                override fun onFailure(c: Call<Map<String, Any>>, t: Throwable) {
-                    userName = "Error loading"
-                }
-            })
+        ApiClient.ensureInit(this)
+        role = ApiClient.getRole() ?: "MASYARAKAT"
+        refreshProfile()
 
         setContent {
             ResikTheme {
-                if (role.equals("BANK_SAMPAH", ignoreCase = true)) {
+                if (role.equals("BANK_SAMPAH", ignoreCase = true) || role.equals("PETUGAS", ignoreCase = true)) {
                     BankSampahHomeScreen(
                         userName = userName,
                         onLogout = {
@@ -77,5 +64,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshProfile()
+    }
+
+    private fun refreshProfile() {
+        ApiClient.ensureInit(this)
+        ApiClient.getApi().getMe(ApiClient.getAuthHeader())
+            .enqueue(object : Callback<Map<String, Any>> {
+                override fun onResponse(c: Call<Map<String, Any>>, r: Response<Map<String, Any>>) {
+                    if (r.code() == 401) {
+                        ApiClient.logout()
+                        startActivity(Intent(this@MainActivity, WelcomeActivity::class.java))
+                        finish()
+                        return
+                    }
+                    if (r.isSuccessful && r.body() != null) {
+                        val user = r.body()!!
+                        userName = user["nama"]?.toString() ?: "User"
+                        val saldoNum = (user["saldoDompet"] as? Number)?.toLong() ?: 0L
+                        val poinNum = (user["poinReward"] as? Number)?.toInt() ?: 0
+                        saldo = "Rp " + java.text.NumberFormat.getInstance(java.util.Locale("id", "ID")).format(saldoNum)
+                        poin = poinNum.toString()
+                        role = user["role"]?.toString() ?: role
+                        ApiClient.saveRole(role)
+                    }
+                }
+                override fun onFailure(c: Call<Map<String, Any>>, t: Throwable) { }
+            })
     }
 }

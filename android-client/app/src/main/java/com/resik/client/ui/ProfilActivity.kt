@@ -17,6 +17,7 @@ import retrofit2.Response
 class ProfilActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ApiClient.ensureInit(this)
 
         var nama by mutableStateOf("Loading...")
         var email by mutableStateOf("-")
