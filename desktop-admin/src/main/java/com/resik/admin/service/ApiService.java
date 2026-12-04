@@ -220,12 +220,28 @@ public class ApiService {
     }
 
     public static Map<String, Object> getLaporanLingkungan() {
+        return getRingkasanPeriode(null, null);
+    }
+
+    public static Map<String, Object> getRingkasanPeriode(java.time.LocalDate startDate, java.time.LocalDate endDate) {
         try {
-            HttpResponse<String> res = sendChecked(request("GET", "/laporan/lingkungan", null));
+            String path = "/laporan/ringkasan";
+            if (startDate != null && endDate != null) {
+                path += "?startDate=" + startDate + "&endDate=" + endDate;
+            }
+            HttpResponse<String> res = sendChecked(request("GET", path, null));
             return mapper.readValue(res.body(), new TypeReference<Map<String, Object>>() {});
         } catch (Exception e) {
             return Map.of();
         }
+    }
+
+    public static List<Map<String, Object>> getTransaksiPeriode(java.time.LocalDate startDate, java.time.LocalDate endDate) {
+        String path = "/laporan/transaksi";
+        if (startDate != null && endDate != null) {
+            path += "?startDate=" + startDate + "&endDate=" + endDate;
+        }
+        return getMapList(path);
     }
 
     // ===== LOKASI BANK SAMPAH (CRUD) =====
