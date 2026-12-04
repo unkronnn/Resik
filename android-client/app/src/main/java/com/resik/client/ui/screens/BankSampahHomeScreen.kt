@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -21,7 +23,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.resik.client.api.ApiClient
+import com.resik.client.model.Penjemputan
 import com.resik.client.ui.theme.*
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 data class BankPickup(
     val id: String,
@@ -43,11 +50,37 @@ fun BankSampahHomeScreen(
 ) {
     val context = LocalContext.current
     val pickups = remember {
-        listOf(
+        mutableStateListOf(
             BankPickup("#004", "Rina Marlina", "Jl. Dipatiukur No. 7, Bandung", "09:00-11:00", "DIJADWALKAN", -6.8898, 107.6160),
             BankPickup("#005", "Dewi Anggraini", "Jl. Asia Afrika No. 88, Bandung", "13:00-15:00", "DIPROSES", -6.9210, 107.6070),
             BankPickup("#006", "Andi Saputra", "Jl. Merdeka No. 45, Bandung", "15:30-17:00", "MENUNGGU", -6.9147, 107.6098),
         )
+    }
+
+    LaunchedEffect(Unit) {
+        ApiClient.getApi()?.getAllPenjemputan()?.enqueue(object : Callback<List<Penjemputan>> {
+            override fun onResponse(c: Call<List<Penjemputan>>, r: Response<List<Penjemputan>>) {
+                val body = r.body()
+                if (r.isSuccessful && !body.isNullOrEmpty()) {
+                    pickups.clear()
+                    body.forEachIndexed { idx, p ->
+                        val pid = p.id ?: (idx + 1).toLong()
+                        pickups.add(
+                            BankPickup(
+                                id = "#${String.format("%03d", pid)}",
+                                nama = p.catatan?.takeIf { it.isNotBlank() } ?: "Warga Resik #$pid",
+                                alamat = p.alamat ?: "Bandung",
+                                waktu = "${p.tanggalJemput ?: "-"} · ${p.waktuJemput ?: "09:00"}",
+                                status = p.status ?: "MENUNGGU",
+                                lat = p.latitude ?: (-6.9147 + idx * 0.004),
+                                lng = p.longitude ?: (107.6098 + idx * 0.003)
+                            )
+                        )
+                    }
+                }
+            }
+            override fun onFailure(c: Call<List<Penjemputan>>, t: Throwable) {}
+        })
     }
 
     Column(modifier = Modifier.fillMaxSize().background(BgLight)) {
@@ -73,7 +106,7 @@ fun BankSampahHomeScreen(
             Spacer(Modifier.height(16.dp))
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = BgWhite),
+                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth().border(1.dp, BorderLight, RoundedCornerShape(20.dp))
             ) {
@@ -89,7 +122,11 @@ fun BankSampahHomeScreen(
         Text("Daftar Penjemputan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.padding(20.dp))
 
         Column(
-            modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             pickups.forEach { p ->
@@ -118,10 +155,10 @@ fun BankSampahHomeScreen(
 @Composable
 fun PickupCard(p: BankPickup, onNavigate: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = BgWhite),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, BorderLight, RoundedCornerShape(18.dp))
+        modifier = Modifier.fillMaxWidth().border(1.dp, BorderLight, RoundedCornerShape(22.dp))
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -161,13 +198,13 @@ fun PickupCard(p: BankPickup, onNavigate: () -> Unit) {
 @Composable
 fun StatusPill(status: String) {
     val (bg, fg) = when (status) {
-        "SELESAI" -> GreenPale to GreenPrimary
-        "DIPROSES" -> Color(0xFFF3E8FF) to Color(0xFF6D28D9)
-        "DIJADWALKAN" -> Color(0xFFEDF4FE) to Color(0xFF2563EB)
-        else -> Color(0xFFFFF7E8) to Color(0xFFD97706)
+        "SELESAI" -> GreenMint to GreenLight
+        "DIPROSES" -> Color(0x24A78BFA) to Color(0xFFC4B5FD)
+        "DIJADWALKAN" -> GopayBlueSoft to Color(0xFF60A5FA)
+        else -> OrangeLight to Color(0xFFFBBF24)
     }
     Box(
-        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(bg).padding(horizontal = 10.dp, vertical = 4.dp)
+        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(bg).padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(status, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = fg)
     }
