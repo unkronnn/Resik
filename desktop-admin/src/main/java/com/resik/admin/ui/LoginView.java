@@ -296,7 +296,7 @@ public class LoginView {
         Region bottomSpacer = new Region();
         VBox.setVgrow(bottomSpacer, Priority.ALWAYS);
 
-        Label heroFoot = new Label("Resik Desktop Admin · v3.8.2 · Bank Sampah Digital");
+        Label heroFoot = new Label("Resik Desktop Admin · v3.8.3 · Bank Sampah Digital");
         heroFoot.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #71717A;");
 
         heroContent.getChildren().addAll(heroBrand, topSpacer, statusChip, heroTitle, heroSub, bottomSpacer, heroFoot);

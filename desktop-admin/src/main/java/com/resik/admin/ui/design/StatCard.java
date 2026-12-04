@@ -9,7 +9,11 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Polyline;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Path;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 
@@ -30,7 +34,7 @@ public final class StatCard extends VBox {
 
     public StatCard(String caption, String initialValue, Icon icon, Color tint) {
         super(12);
-        setPadding(new Insets(16, 18, 16, 18));
+        setPadding(new Insets(15, 16, 15, 16));
         setMinHeight(114);
         setMinWidth(0);
         setMaxWidth(Double.MAX_VALUE);
@@ -71,9 +75,9 @@ public final class StatCard extends VBox {
         valueCol.setMinWidth(0);
         HBox.setHgrow(valueCol, Priority.ALWAYS);
 
-        sparkHost.setMinSize(66, 26);
-        sparkHost.setPrefSize(66, 26);
-        sparkHost.setMaxSize(66, 26);
+        sparkHost.setMinSize(58, 24);
+        sparkHost.setPrefSize(58, 24);
+        sparkHost.setMaxSize(58, 24);
         sparkHost.setVisible(false);
         sparkHost.setManaged(false);
 
@@ -110,7 +114,7 @@ public final class StatCard extends VBox {
         pill.getStyleClass().add(success ? "kpi-pill-success" : "kpi-pill");
     }
 
-    /** Renders a crisp mini vector sparkline curve in the bottom-right corner of the KPI card. */
+    /** Renders a smooth cubic-spline vector sparkline with subtle gradient fill. */
     public void setSparkline(double[] points, Color color) {
         sparkHost.getChildren().clear();
         if (points == null || points.length < 2) {
@@ -118,25 +122,37 @@ public final class StatCard extends VBox {
             sparkHost.setManaged(false);
             return;
         }
+        Color c = color == null ? Theme.TINT_GREEN : color;
         double min = Double.MAX_VALUE, max = Double.MIN_VALUE;
         for (double p : points) {
             if (p < min) min = p;
             if (p > max) max = p;
         }
         double range = Math.max(1e-6, max - min);
-        double w = 64.0, h = 24.0;
-        Polyline line = new Polyline();
+        double w = 56.0, h = 23.0;
+        double[] xs = new double[points.length];
+        double[] ys = new double[points.length];
         for (int i = 0; i < points.length; i++) {
-            double x = (w / (points.length - 1)) * i + 1;
-            double norm = (points[i] - min) / range;
-            double y = h - 3 - norm * (h - 6);
-            line.getPoints().addAll(x, y);
+            xs[i] = 2.0 + (w - 6.0) * i / (points.length - 1);
+            double norm = (max - min) < 1e-6 ? 0.45 : (points[i] - min) / range;
+            ys[i] = (h - 4.0) - norm * (h - 9.0);
         }
-        line.setStroke(color == null ? Theme.TINT_GREEN : color);
-        line.setStrokeWidth(2.0);
-        line.setStrokeLineCap(StrokeLineCap.ROUND);
-        line.setStrokeLineJoin(StrokeLineJoin.ROUND);
-        sparkHost.getChildren().add(line);
+
+        Path area = AnalyticsCharts.buildMonotonePath(xs, ys, true, h - 1.0);
+        area.setStroke(Color.TRANSPARENT);
+        area.setFill(new LinearGradient(0, 2, 0, h, false, CycleMethod.NO_CYCLE,
+                new Stop(0.0, Theme.alpha(c, 0.24)),
+                new Stop(1.0, Theme.alpha(c, 0.0))));
+
+        Path stroke = AnalyticsCharts.buildMonotonePath(xs, ys, false, h - 1.0);
+        stroke.setFill(Color.TRANSPARENT);
+        stroke.setStroke(c);
+        stroke.setStrokeWidth(2.0);
+        stroke.setStrokeLineCap(StrokeLineCap.ROUND);
+        stroke.setStrokeLineJoin(StrokeLineJoin.ROUND);
+
+        Circle tip = new Circle(xs[xs.length - 1], ys[ys.length - 1], 2.6, c);
+        sparkHost.getChildren().addAll(area, stroke, tip);
         sparkHost.setVisible(true);
         sparkHost.setManaged(true);
     }

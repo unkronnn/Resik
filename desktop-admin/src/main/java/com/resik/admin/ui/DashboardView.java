@@ -8,6 +8,7 @@ import com.resik.admin.service.ApiClient;
 import com.resik.admin.service.ApiService;
 import com.resik.admin.service.DummyData;
 import com.resik.admin.service.LaporanService;
+import com.resik.admin.ui.design.AnalyticsCharts;
 import com.resik.admin.ui.design.AppTitleBar;
 import com.resik.admin.ui.design.EmptyState;
 import com.resik.admin.ui.design.GlassCanvas;
@@ -27,11 +28,6 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.chart.AreaChart;
-import javafx.scene.chart.BarChart;
-import javafx.scene.chart.CategoryAxis;
-import javafx.scene.chart.NumberAxis;
-import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -430,49 +426,69 @@ public class DashboardView {
                 Ui.button("+ Penjemputan", "btn-primary", e -> { sidebar.select("penjemputan"); showPenjemputan(); })
         ));
 
-        int countMenunggu = 0, countDijadwalkan = 0, countSelesai = 0;
+        int countMenunggu = 0, countDijadwalkan = 0, countSelesai = 0, countDiproses = 0;
         for (Penjemputan p : penjemputanData) {
             String st = p.getStatus() == null ? "" : p.getStatus().toUpperCase();
             if ("MENUNGGU".equals(st)) countMenunggu++;
             else if ("DIJADWALKAN".equals(st)) countDijadwalkan++;
+            else if ("DIPROSES".equals(st)) countDiproses++;
             else if ("SELESAI".equals(st)) countSelesai++;
         }
+        int totalPickups = penjemputanData.size();
+        int completionPct = totalPickups > 0 ? (int) Math.round(countSelesai * 100.0 / totalPickups) : 0;
         int userDisplayCount = totalUserCount > 0 ? totalUserCount : DummyData.getStats().getOrDefault("TOTAL_USER", 0);
+
+        double[] sparkMenunggu = buildStatusSparkline("MENUNGGU");
+        double[] sparkDijadwalkan = buildStatusSparkline("DIJADWALKAN");
+        double[] sparkSelesai = buildStatusSparkline("SELESAI");
+        double[] sparkUsers = {
+                Math.max(1, userDisplayCount * 0.48),
+                Math.max(1, userDisplayCount * 0.56),
+                Math.max(1, userDisplayCount * 0.64),
+                Math.max(1, userDisplayCount * 0.72),
+                Math.max(1, userDisplayCount * 0.86),
+                Math.max(1, userDisplayCount)
+        };
 
         StatCard menunggu = new StatCard("Menunggu", String.valueOf(countMenunggu), Icon.PICKUP, Theme.TINT_AMBER);
         menunggu.setPill("Antrean", false);
-        menunggu.setHint("butuh penjadwalan petugas");
+        menunggu.setHint(countMenunggu > 0 ? "menunggu jadwal" : "antrean kosong");
+        menunggu.setSparkline(sparkMenunggu, Theme.TINT_AMBER);
 
         StatCard dijadwalkan = new StatCard("Dijadwalkan", String.valueOf(countDijadwalkan), Icon.TIMBANG, Theme.TINT_BLUE);
-        dijadwalkan.setPill("Aktif", false);
-        dijadwalkan.setHint("siap dijemput di lapangan");
+        dijadwalkan.setPill(countDiproses > 0 ? countDiproses + " Diproses" : "Aktif", false);
+        dijadwalkan.setHint("siap dijemput");
+        dijadwalkan.setSparkline(sparkDijadwalkan, Theme.TINT_BLUE);
 
         StatCard selesai = new StatCard("Setoran Selesai", String.valueOf(countSelesai), Icon.SAMPAH, Theme.TINT_GREEN);
-        selesai.setPill("Semua Unit", true);
-        selesai.setHint(countSelesai > 0 ? "+" + countSelesai + " terverifikasi & dibayar" : "siap menerima setoran", countSelesai > 0);
-        selesai.setSparkline(new double[]{2, 3, 2.8, 4.2, 5.1, 6.4, Math.max(7.2, countSelesai + 2)}, Theme.TINT_GREEN);
+        selesai.setPill(completionPct + "% Selesai", true);
+        selesai.setHint(countSelesai > 0 ? "+" + countSelesai + " terverifikasi" : "siap terima setoran", countSelesai > 0);
+        selesai.setSparkline(sparkSelesai, Theme.TINT_GREEN);
 
         StatCard totalUser = new StatCard("Pengguna Terdaftar", String.valueOf(userDisplayCount), Icon.USERS, Theme.TINT_VIOLET);
         totalUser.setPill("Aktif", false);
-        totalUser.setHint("masyarakat & petugas aktif");
+        totalUser.setHint("akun aktif VPS");
+        totalUser.setSparkline(sparkUsers, Theme.TINT_VIOLET);
 
         GridPane statsGrid = Ui.responsiveGrid(
                 List.of(menunggu, dijadwalkan, selesai, totalUser),
                 contentArea.widthProperty(), 860, 480);
         contentArea.getChildren().add(statsGrid);
 
-        // ===== Middle 60/40 Split: Gradient AreaChart + Recessed Live Activity Feed =====
+        // ===== Middle 60/40 Split: Smooth Spline AreaChart + Recessed Live Activity Feed =====
         VBox chartBox = Ui.card();
         HBox chartHead = new HBox(12);
         chartHead.setAlignment(Pos.CENTER_LEFT);
-        VBox chartTitleBox = Ui.cardHeader("Tren Setoran per Kategori", "Akumulasi setoran sampah di seluruh unit bank sampah");
+        VBox chartTitleBox = Ui.cardHeader("Analisis Tren Setoran", "Tren kategori sampah · klik legenda untuk filter");
         HBox.setHgrow(chartTitleBox, Priority.ALWAYS);
 
         HBox rangePill = new HBox(2);
         rangePill.setAlignment(Pos.CENTER);
+        rangePill.setMinWidth(Region.USE_PREF_SIZE);
         rangePill.getStyleClass().add("segmented-pill");
         for (String range : new String[]{"Harian", "Mingguan", "Bulanan"}) {
             Button rangeBtn = new Button(range);
+            rangeBtn.setMinWidth(Region.USE_PREF_SIZE);
             rangeBtn.getStyleClass().add("seg-btn");
             if (range.equals(chartRange)) rangeBtn.getStyleClass().add("seg-btn-active");
             rangeBtn.setOnAction(e -> {
@@ -484,18 +500,46 @@ public class DashboardView {
         chartHead.getChildren().addAll(chartTitleBox, rangePill);
         chartBox.getChildren().add(chartHead);
 
-        AreaChart<String, Number> categoryChart = createCategoryAreaChart();
-        categoryChart.setPrefHeight(248);
-        categoryChart.setMinHeight(210);
-        VBox.setVgrow(categoryChart, Priority.ALWAYS);
-        chartBox.getChildren().add(categoryChart);
+        TrendChartBundle trend = buildCategoryTrendChart();
 
-        FlowPane legendRow = Ui.toolbar(
-                Ui.chartLegendChip("Organik", Color.web("#17C964")),
-                Ui.chartLegendChip("Anorganik", Color.web("#3B82F6")),
-                Ui.chartLegendChip("B3", Color.web("#F59E0B")),
-                Ui.chartLegendChip("Residu", Color.web("#8B5CF6"))
-        );
+        // Compact inline analytics summary strip above spline chart
+        VBox m1 = AnalyticsCharts.miniStat("Total Setoran", trend.totalSetoran + " transaksi", null);
+        VBox m2 = AnalyticsCharts.miniStat("Rasio Selesai", completionPct + "%", "-resik-success-text");
+        VBox m3 = AnalyticsCharts.miniStat("Dominan", trend.dominantCategory, trend.dominantColor);
+        VBox m4 = AnalyticsCharts.miniStat("Puncak", trend.peakLabel, null);
+        String divStyle = "-fx-border-color: -resik-border-subtle; -fx-border-width: 0 0 0 1; -fx-padding: 2 6 2 14;";
+        m2.setStyle(divStyle);
+        m3.setStyle(divStyle);
+        m4.setStyle(divStyle);
+        HBox miniStrip = new HBox(4, m1, m2, m3, m4);
+        miniStrip.setAlignment(Pos.CENTER_LEFT);
+        miniStrip.getStyleClass().add("analytics-mini-strip");
+        chartBox.getChildren().add(miniStrip);
+
+        AnalyticsCharts.SmoothAreaChart smoothChart = trend.chart;
+        smoothChart.setPrefHeight(232);
+        smoothChart.setMinHeight(200);
+        VBox.setVgrow(smoothChart, Priority.ALWAYS);
+        chartBox.getChildren().add(smoothChart);
+
+        // Interactive legend toggle chips with live per-category totals
+        FlowPane legendRow = Ui.toolbar();
+        String[][] catMeta = {
+                {"Organik", "ORGANIK", "#17C964"},
+                {"Anorganik", "ANORGANIK", "#3B82F6"},
+                {"B3", "B3", "#F59E0B"},
+                {"Residu", "RESIDU", "#8B5CF6"}
+        };
+        for (String[] cm : catMeta) {
+            int cnt = trend.categoryTotals.getOrDefault(cm[1], 0);
+            HBox chip = Ui.chartLegendChip(cm[0] + " · " + cnt, Color.web(cm[2]));
+            chip.setOnMouseClicked(ev -> {
+                boolean visible = smoothChart.toggleSeries(cm[0]);
+                chip.getStyleClass().remove("chart-legend-chip-muted");
+                if (!visible) chip.getStyleClass().add("chart-legend-chip-muted");
+            });
+            legendRow.getChildren().add(chip);
+        }
         chartBox.getChildren().add(legendRow);
 
         VBox recentBox = Ui.card();
@@ -1040,17 +1084,59 @@ public class DashboardView {
         return total;
     }
 
-    /** Builds a smooth gradient AreaChart for setoran per category derived from penjemputanData. */
-    private AreaChart<String, Number> createCategoryAreaChart() {
-        CategoryAxis xAxis = new CategoryAxis();
-        NumberAxis yAxis = new NumberAxis();
-        AreaChart<String, Number> chart = new AreaChart<>(xAxis, yAxis);
-        chart.setLegendVisible(false);
-        chart.setAnimated(false);
-        chart.setCreateSymbols(false);
-        chart.getStyleClass().add("glass-chart");
+    private static final class TrendChartBundle {
+        final AnalyticsCharts.SmoothAreaChart chart;
+        final int totalSetoran;
+        final String dominantCategory;
+        final String dominantColor;
+        final String peakLabel;
+        final Map<String, Integer> categoryTotals;
 
+        TrendChartBundle(AnalyticsCharts.SmoothAreaChart chart, int totalSetoran, String dominantCategory,
+                         String dominantColor, String peakLabel, Map<String, Integer> categoryTotals) {
+            this.chart = chart;
+            this.totalSetoran = totalSetoran;
+            this.dominantCategory = dominantCategory;
+            this.dominantColor = dominantColor;
+            this.peakLabel = peakLabel;
+            this.categoryTotals = categoryTotals;
+        }
+    }
+
+    /** Derives a 6-point chronological mini trend curve for a status KPI card. */
+    private double[] buildStatusSparkline(String targetStatus) {
+        TreeMap<LocalDate, Integer> byDate = new TreeMap<>();
+        for (Penjemputan p : penjemputanData) {
+            if (p.getTanggalJemput() == null) continue;
+            byDate.putIfAbsent(p.getTanggalJemput(), 0);
+            if (p.getStatus() != null && targetStatus.equalsIgnoreCase(p.getStatus())) {
+                byDate.put(p.getTanggalJemput(), byDate.get(p.getTanggalJemput()) + 1);
+            }
+        }
+        if (byDate.size() < 2) {
+            int total = (int) penjemputanData.stream()
+                    .filter(p -> p.getStatus() != null && targetStatus.equalsIgnoreCase(p.getStatus())).count();
+            return new double[]{0.2, 0.4, 0.35, 0.6, 0.75, Math.max(0.8, total)};
+        }
+        List<Integer> vals = new ArrayList<>(byDate.values());
+        int start = Math.max(0, vals.size() - 6);
+        int len = vals.size() - start;
+        double[] pts = new double[len];
+        double running = 0;
+        for (int i = 0; i < len; i++) {
+            running += vals.get(start + i);
+            pts[i] = running;
+        }
+        return pts;
+    }
+
+    /** Builds a smooth spline TrendChartBundle with computed analytics summary metrics. */
+    private TrendChartBundle buildCategoryTrendChart() {
         String[] categories = {"ORGANIK", "ANORGANIK", "B3", "RESIDU"};
+        String[] displayNames = {"Organik", "Anorganik", "B3", "Residu"};
+        Color[] colors = {Color.web("#17C964"), Color.web("#3B82F6"), Color.web("#F59E0B"), Color.web("#8B5CF6")};
+        String[] hexColors = {"-resik-success-text", "#3B82F6", "#F59E0B", "#8B5CF6"};
+
         Map<String, Map<String, Integer>> buckets = new LinkedHashMap<>();
 
         if ("Harian".equals(chartRange)) {
@@ -1096,36 +1182,46 @@ public class DashboardView {
             }
         }
 
-        for (String cat : categories) {
-            XYChart.Series<String, Number> series = new XYChart.Series<>();
-            series.setName(cat);
-            for (var entry : buckets.entrySet()) {
-                XYChart.Data<String, Number> point = new XYChart.Data<>(entry.getKey(), entry.getValue().getOrDefault(cat, 0));
-                series.getData().add(point);
-                point.nodeProperty().addListener((obs, oldNode, newNode) -> {
-                    if (newNode != null) {
-                        javafx.scene.control.Tooltip.install(newNode,
-                                new javafx.scene.control.Tooltip(cat + " · " + point.getXValue() + " — " + point.getYValue() + " setoran"));
-                    }
-                });
+        List<String> xLabels = new ArrayList<>(buckets.keySet());
+        int n = xLabels.size();
+        Map<String, Integer> catTotals = new LinkedHashMap<>();
+        List<AnalyticsCharts.SeriesData> seriesList = new ArrayList<>();
+
+        for (int cIdx = 0; cIdx < categories.length; cIdx++) {
+            String cat = categories[cIdx];
+            double[] vals = new double[n];
+            int catSum = 0;
+            for (int i = 0; i < n; i++) {
+                int v = buckets.get(xLabels.get(i)).getOrDefault(cat, 0);
+                vals[i] = v;
+                catSum += v;
             }
-            chart.getData().add(series);
+            catTotals.put(cat, catSum);
+            seriesList.add(new AnalyticsCharts.SeriesData(displayNames[cIdx], colors[cIdx], vals));
         }
 
-        int maxVal = 0;
-        for (var counts : buckets.values()) {
-            for (int v : counts.values()) {
-                if (v > maxVal) maxVal = v;
+        int totalSetoran = catTotals.values().stream().mapToInt(Integer::intValue).sum();
+        int domIdx = 0;
+        int domVal = -1;
+        for (int i = 0; i < categories.length; i++) {
+            int v = catTotals.getOrDefault(categories[i], 0);
+            if (v > domVal) { domVal = v; domIdx = i; }
+        }
+        String dominantCategory = domVal > 0 ? displayNames[domIdx] : "—";
+        String dominantColor = domVal > 0 ? hexColors[domIdx] : null;
+
+        String peakBucket = "—";
+        int peakSum = 0;
+        for (var e : buckets.entrySet()) {
+            int s = e.getValue().values().stream().mapToInt(Integer::intValue).sum();
+            if (s > peakSum) {
+                peakSum = s;
+                peakBucket = e.getKey() + " · " + s + "x";
             }
         }
-        int tickUnit = Math.max(1, (int) Math.ceil(maxVal / 4.0));
-        yAxis.setAutoRanging(false);
-        yAxis.setMinorTickVisible(false);
-        yAxis.setLowerBound(0);
-        yAxis.setUpperBound(tickUnit * 4);
-        yAxis.setTickUnit(tickUnit);
 
-        return chart;
+        AnalyticsCharts.SmoothAreaChart chart = new AnalyticsCharts.SmoothAreaChart(xLabels, seriesList);
+        return new TrendChartBundle(chart, totalSetoran, dominantCategory, dominantColor, peakBucket, catTotals);
     }
 
     private void incrementCategoryBucket(Map<String, Integer> bucket, Penjemputan p) {
@@ -1456,38 +1552,76 @@ public class DashboardView {
     private void showDompet() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Dompet Digital");
-        contentArea.getChildren().add(pageHeader("Dompet Digital", "Saldo, poin, dan transaksi per tipe akun."));
 
-        ComboBox<String> mode = Ui.comboBox();
-        mode.setItems(FXCollections.observableArrayList("Masyarakat", "Bank Sampah", "Admin"));
-        mode.setValue(dompetMode);
-        mode.setPrefWidth(220);
-        mode.setOnAction(e -> {
-            dompetMode = mode.getValue();
-            showDompet();
-        });
-        contentArea.getChildren().add(mode);
+        HBox modeSeg = new HBox(2);
+        modeSeg.setAlignment(Pos.CENTER);
+        modeSeg.setMinWidth(Region.USE_PREF_SIZE);
+        modeSeg.getStyleClass().add("segmented-pill");
+        for (String m : new String[]{"Masyarakat", "Bank Sampah", "Admin"}) {
+            Button b = new Button(m);
+            b.setMinWidth(Region.USE_PREF_SIZE);
+            b.getStyleClass().add("seg-btn");
+            if (m.equals(dompetMode)) b.getStyleClass().add("seg-btn-active");
+            b.setOnAction(e -> {
+                dompetMode = m;
+                showDompet();
+            });
+            modeSeg.getChildren().add(b);
+        }
 
+        contentArea.getChildren().add(Ui.pageHeaderRow(
+                pageHeader("Dompet Digital", "Monitoring saldo, poin reward, dan distribusi dana per segmen akun."),
+                modeSeg));
+
+        VBox card = Ui.card();
         VBox list = new VBox(8);
 
         if ("Masyarakat".equals(dompetMode)) {
             List<Map<String, Object>> dompetList = ApiService.getAllDompet();
             if (dompetList.isEmpty()) dompetList = DummyData.getDompetList();
+
+            long totalSaldo = 0;
+            long maxSaldo = 1;
+            int totalPoin = 0;
             for (Map<String, Object> d : dompetList) {
+                long s = parseNumeric(d.get("saldo"));
+                totalSaldo += s;
+                if (s > maxSaldo) maxSaldo = s;
+                totalPoin += (int) parseNumeric(d.get("poin"));
+            }
+            long avgSaldo = dompetList.isEmpty() ? 0 : totalSaldo / dompetList.size();
+
+            contentArea.getChildren().add(Ui.summaryStrip(List.of(
+                    new Ui.StripMetric("Total Saldo Nasabah", LaporanService.formatRupiah(BigDecimal.valueOf(totalSaldo)),
+                            dompetList.size() + " dompet aktif", "-resik-success-text"),
+                    new Ui.StripMetric("Rata-rata Saldo", LaporanService.formatRupiah(BigDecimal.valueOf(avgSaldo)),
+                            "per akun masyarakat", "#3B82F6"),
+                    new Ui.StripMetric("Akumulasi Poin", totalPoin + " pts",
+                            "poin loyalitas terkumpul", "#F59E0B")
+            ), contentArea.widthProperty()));
+
+            card.getChildren().add(Ui.cardHeader("Buku Saldo Masyarakat", "Proporsi saldo relatif terhadap saldo tertinggi & aksi top-up cepat"));
+            for (Map<String, Object> d : dompetList) {
+                String nama = String.valueOf(d.get("nama"));
+                long saldoNum = parseNumeric(d.get("saldo"));
+                double ratio = maxSaldo > 0 ? (double) saldoNum / maxSaldo : 0.0;
+
                 HBox row = Ui.rowCard(14);
-                Label nm = new Label(String.valueOf(d.get("nama")));
-                nm.setMinWidth(0);
-                nm.setMaxWidth(Double.MAX_VALUE);
-                HBox.setHgrow(nm, Priority.ALWAYS);
-                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-                Label sd = new Label(String.valueOf(d.get("saldo")));
+                VBox info = new VBox(5);
+                info.setMinWidth(0);
+                HBox.setHgrow(info, Priority.ALWAYS);
+                Label nm = new Label(nama);
+                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
+                StackPane bar = AnalyticsCharts.miniProgressBar(ratio, Theme.TINT_GREEN, 5);
+                info.getChildren().addAll(nm, bar);
+
+                Label sd = new Label(formatSaldoLabel(d.get("saldo")));
                 sd.setMinWidth(Region.USE_PREF_SIZE);
-                sd.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
-                Label pi = new Label(String.valueOf(d.get("poin")));
-                pi.setMinWidth(Region.USE_PREF_SIZE);
-                pi.setStyle("-fx-font-size: 12.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.WARNING + ";");
+                sd.getStyleClass().add("mono-text");
+                sd.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: -resik-success-text;");
+                Label pi = Ui.badge(formatPoinLabel(d.get("poin")), Theme.WARNING, Theme.WARNING_SOFT, Theme.WARNING_BORDER);
                 Button topupBtn = Ui.button("Top-up", "btn-secondary", ev -> {
-                    CrudDialog.showForm("Top-up Saldo — " + d.get("nama"), "Top-up",
+                    CrudDialog.showForm("Top-up Saldo — " + nama, "Top-up",
                             List.of(new CrudDialog.FormField("jumlah", "Jumlah Top-up (Rp)", "50000")), null
                     ).ifPresent(vals -> {
                         try {
@@ -1496,78 +1630,105 @@ public class DashboardView {
                             if (!AppConfig.DEMO_MODE && uidObj instanceof Number) {
                                 ApiService.topupDompet(((Number) uidObj).longValue(), amt.doubleValue());
                             }
-                            recordAudit("TOPUP", "Top-up Rp " + amt + " ke " + d.get("nama"));
-                            CrudDialog.showInfo("Berhasil", "Top-up Rp " + amt + " berhasil untuk " + d.get("nama") + ".");
+                            recordAudit("TOPUP", "Top-up Rp " + amt + " ke " + nama);
+                            CrudDialog.showInfo("Berhasil", "Top-up Rp " + amt + " berhasil untuk " + nama + ".");
                             showDompet();
                         } catch (Exception ex) {
                             CrudDialog.showInfo("Error", "Gagal top-up: " + ex.getMessage());
                         }
                     });
                 });
-                row.getChildren().addAll(nm, sd, pi, topupBtn);
+                row.getChildren().addAll(Ui.avatar(nama, 34), info, sd, pi, topupBtn);
                 list.getChildren().add(row);
             }
         } else if ("Bank Sampah".equals(dompetMode)) {
             String[][] banks = {
-                    {"Bank Sampah Resik Pusat", "BCA 8820 1234 5678", "Rp 4.250.000"},
-                    {"Bank Sampah Resik Selatan", "Mandiri 1300 9876 5432", "Rp 2.180.000"},
-                    {"Bank Sampah Resik Timur", "BRI 0021 4567 8901", "Rp 1.930.000"}
+                    {"Bank Sampah Resik Pusat", "BCA 8820 1234 5678", "Rp 4.250.000", "4250000"},
+                    {"Bank Sampah Resik Selatan", "Mandiri 1300 9876 5432", "Rp 2.180.000", "2180000"},
+                    {"Bank Sampah Resik Timur", "BRI 0021 4567 8901", "Rp 1.930.000", "1930000"}
             };
+            contentArea.getChildren().add(Ui.summaryStrip(List.of(
+                    new Ui.StripMetric("Total Likuiditas Unit", "Rp 8.360.000", "3 unit bank sampah aktif", "-resik-success-text"),
+                    new Ui.StripMetric("Unit Tertinggi", "Resik Pusat", "50.8% porsi likuiditas", "#3B82F6"),
+                    new Ui.StripMetric("Komisi Platform", "5% – 7%", "rata-rata biaya layanan", "#F59E0B")
+            ), contentArea.widthProperty()));
+
+            card.getChildren().add(Ui.cardHeader("Rekening Operasional Bank Sampah", "Saldo tersedia untuk pencairan operasional cabang"));
             for (String[] b : banks) {
+                double ratio = Double.parseDouble(b[3]) / 4250000.0;
                 HBox row = Ui.rowCard(14);
-                VBox info = new VBox(2);
+                VBox info = new VBox(4);
                 info.setMinWidth(0);
                 HBox.setHgrow(info, Priority.ALWAYS);
                 Label nm = new Label(b[0]);
-                nm.setMinWidth(0);
-                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
+                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
                 Label rek = new Label(b[1]);
-                rek.setMinWidth(0);
-                rek.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
-                info.getChildren().addAll(nm, rek);
+                rek.getStyleClass().add("mono-text");
+                rek.setStyle("-fx-font-size: 11.5px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+                info.getChildren().addAll(nm, rek, AnalyticsCharts.miniProgressBar(ratio, Theme.TINT_BLUE, 5));
                 Label sd = new Label(b[2]);
                 sd.setMinWidth(Region.USE_PREF_SIZE);
-                sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
+                sd.getStyleClass().add("mono-text");
+                sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: -resik-success-text;");
                 row.getChildren().addAll(info, sd);
                 list.getChildren().add(row);
             }
         } else {
-            HBox row = Ui.rowCard(14);
-            Label nm = new Label("Admin Resik");
-            nm.setMinWidth(0);
-            HBox.setHgrow(nm, Priority.ALWAYS);
-            nm.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-            Label sd = new Label("Payroll: Rp 8.360.000");
-            sd.setMinWidth(Region.USE_PREF_SIZE);
-            sd.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
-            row.getChildren().addAll(nm, sd);
-            list.getChildren().add(row);
+            contentArea.getChildren().add(Ui.summaryStrip(List.of(
+                    new Ui.StripMetric("Kas Operasional Admin", "Rp 8.360.000", "siap disalurkan", "-resik-success-text"),
+                    new Ui.StripMetric("Pencairan Bulan Ini", "Rp 1.000.000", "1 pencairan terverifikasi", "#3B82F6"),
+                    new Ui.StripMetric("Setoran Masuk", "Rp 38.000", "2 transaksi terbaru", "#F59E0B")
+            ), contentArea.widthProperty()));
 
-            Label trxTitle = Ui.heading("Transaksi terakhir");
-            list.getChildren().add(trxTitle);
+            card.getChildren().add(Ui.cardHeader("Mutasi Kas Terakhir", "Arus masuk dan keluar rekening pusat Resik"));
             String[][] trx = {
-                    {"Setoran masyarakat", "2026-10-20", "Rp 15.500"},
-                    {"Pencairan Bank Sampah Pusat", "2026-10-19", "-Rp 1.000.000"},
-                    {"Setoran masyarakat", "2026-10-18", "Rp 22.500"}
+                    {"Setoran masyarakat", "2026-10-20", "+Rp 15.500", "true"},
+                    {"Pencairan Bank Sampah Pusat", "2026-10-19", "-Rp 1.000.000", "false"},
+                    {"Setoran masyarakat", "2026-10-18", "+Rp 22.500", "true"}
             };
             for (String[] t : trx) {
                 HBox r = Ui.rowCard(14);
                 Label n = new Label(t[0]);
                 n.setMinWidth(0);
                 HBox.setHgrow(n, Priority.ALWAYS);
-                n.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT + ";");
+                n.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
                 Label d = new Label(t[1]);
                 d.setMinWidth(Region.USE_PREF_SIZE);
+                d.getStyleClass().add("mono-text");
                 d.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
                 Label v = new Label(t[2]);
                 v.setMinWidth(Region.USE_PREF_SIZE);
-                v.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT + ";");
+                v.getStyleClass().add("mono-text");
+                v.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: "
+                        + ("true".equals(t[3]) ? "-resik-success-text" : Theme.DANGER) + ";");
                 r.getChildren().addAll(n, d, v);
                 list.getChildren().add(r);
             }
         }
 
-        contentArea.getChildren().add(list);
+        card.getChildren().add(list);
+        contentArea.getChildren().add(card);
+    }
+
+    private static long parseNumeric(Object raw) {
+        if (raw == null) return 0;
+        if (raw instanceof Number n) return Math.round(n.doubleValue());
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty()) return 0;
+        if (s.matches("^[0-9]+\\.[0-9]+$")) {
+            try { return Math.round(Double.parseDouble(s)); } catch (Exception ignored) { }
+        }
+        String digits = s.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return 0;
+        try { return Long.parseLong(digits); } catch (Exception ex) { return 0; }
+    }
+
+    private static String formatSaldoLabel(Object raw) {
+        return LaporanService.formatRupiah(BigDecimal.valueOf(parseNumeric(raw)));
+    }
+
+    private static String formatPoinLabel(Object raw) {
+        return parseNumeric(raw) + " poin";
     }
 
     /* ---------------- LEADERBOARD ---------------- */
@@ -1575,18 +1736,26 @@ public class DashboardView {
     private void showLeaderboard() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Leaderboard");
-        contentArea.getChildren().add(pageHeader("Leaderboard", "Ranking kontribusi masyarakat (VPS)."));
 
-        FlowPane periodBar = Ui.toolbar();
-        String[] periods = {"Harian", "Mingguan", "Bulanan", "Tahunan"};
-        for (String period : periods) {
-            String variant = leaderboardPeriod.equals(period) ? "btn-primary" : "btn-secondary";
-            periodBar.getChildren().add(Ui.button(period, variant, e -> {
+        HBox periodSeg = new HBox(2);
+        periodSeg.setAlignment(Pos.CENTER);
+        periodSeg.setMinWidth(Region.USE_PREF_SIZE);
+        periodSeg.getStyleClass().add("segmented-pill");
+        for (String period : new String[]{"Harian", "Mingguan", "Bulanan", "Tahunan"}) {
+            Button b = new Button(period);
+            b.setMinWidth(Region.USE_PREF_SIZE);
+            b.getStyleClass().add("seg-btn");
+            if (leaderboardPeriod.equals(period)) b.getStyleClass().add("seg-btn-active");
+            b.setOnAction(e -> {
                 leaderboardPeriod = period;
                 showLeaderboard();
-            }));
+            });
+            periodSeg.getChildren().add(b);
         }
-        contentArea.getChildren().add(periodBar);
+
+        contentArea.getChildren().add(Ui.pageHeaderRow(
+                pageHeader("Leaderboard Kontribusi", "Peringkat penyetor terbaik berdasarkan poin dan volume kontribusi."),
+                periodSeg));
 
         int factor = switch (leaderboardPeriod) {
             case "Harian" -> 1;
@@ -1595,53 +1764,113 @@ public class DashboardView {
             default -> 30;
         };
 
-        VBox list = new VBox(8);
+        List<String[]> entries = new ArrayList<>(); // [rank, nama, poinNum, saldoLabel]
         List<Map<String, Object>> lbData = ApiService.getLeaderboard();
         if (lbData.isEmpty()) {
             String[] names = {"Syukron Maulana", "Zain Ghathfaan", "Riri Syafala", "Ahmad Fauzi", "Siti Nurhaliza"};
             int[] poins = {320, 280, 250, 180, 120};
+            String[] saldos = {"Rp 45.500", "Rp 32.000", "Rp 28.500", "Rp 15.000", "Rp 8.000"};
             for (int i = 0; i < names.length; i++) {
-                HBox row = Ui.rowCard(14);
-                Label rank = new Label(String.valueOf(i + 1));
-                rank.setMinWidth(28);
-                rank.setStyle("-fx-font-size: 15px; -fx-font-weight: 700; -fx-text-fill: "
-                        + (i == 0 ? "#F59E0B" : i == 1 ? "#A1A1AA" : i == 2 ? "#D97706" : "#6B6B70") + ";");
-                Label nm = new Label(names[i]);
-                nm.setMinWidth(0);
-                HBox.setHgrow(nm, Priority.ALWAYS);
-                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-                Label pi = new Label((poins[i] * factor / 30) + " poin");
-                pi.setMinWidth(Region.USE_PREF_SIZE);
-                pi.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
-                row.getChildren().addAll(rank, nm, pi);
-                list.getChildren().add(row);
+                int scaled = Math.max(1, poins[i] * factor / 30);
+                entries.add(new String[]{String.valueOf(i + 1), names[i], String.valueOf(scaled), saldos[i]});
             }
         } else {
+            int idx = 1;
             for (Map<String, Object> item : lbData) {
-                int rank = item.get("rank") != null ? ((Number) item.get("rank")).intValue() : 0;
+                int rank = item.get("rank") != null ? ((Number) item.get("rank")).intValue() : idx;
                 String nama = String.valueOf(item.getOrDefault("nama", "?"));
-                Object poinObj = item.getOrDefault("poin", 0);
-                String poinStr = poinObj instanceof Number ? ((Number) poinObj).intValue() + " poin" : "0 poin";
+                long poinVal = parseNumeric(item.getOrDefault("poin", 0));
                 Object saldoObj = item.getOrDefault("saldo", 0);
-                String saldoStr = saldoObj instanceof Number ? "Rp " + ((Number) saldoObj).doubleValue() : "Rp 0";
-
-                HBox row = Ui.rowCard(14);
-                Label rankL = new Label(String.valueOf(rank));
-                rankL.setMinWidth(28);
-                rankL.setStyle("-fx-font-size: 15px; -fx-font-weight: 800; -fx-text-fill: "
-                        + (rank == 1 ? "#F59E0B" : rank == 2 ? "#A1A1AA" : rank == 3 ? "#D97706" : "#6B6B70") + ";");
-                Label nm = new Label(nama);
-                nm.setMinWidth(0);
-                HBox.setHgrow(nm, Priority.ALWAYS);
-                nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-                Label pi = new Label(poinStr + " · " + saldoStr);
-                pi.setMinWidth(Region.USE_PREF_SIZE);
-                pi.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 700; -fx-text-fill: " + Theme.SUCCESS + ";");
-                row.getChildren().addAll(rankL, nm, pi);
-                list.getChildren().add(row);
+                String saldoStr = saldoObj instanceof Number n
+                        ? LaporanService.formatRupiah(BigDecimal.valueOf(n.doubleValue())) : "Rp 0";
+                entries.add(new String[]{String.valueOf(rank), nama, String.valueOf(poinVal), saldoStr});
+                idx++;
             }
         }
-        contentArea.getChildren().add(list);
+
+        long maxPoin = 1;
+        for (String[] e : entries) {
+            long p = parseNumeric(e[2]);
+            if (p > maxPoin) maxPoin = p;
+        }
+
+        // Top-3 Podium Highlight Cards
+        if (entries.size() >= 3) {
+            String[] medalLabels = {"#1 Juara", "#2 Runner-up", "#3 Peringkat 3"};
+            String[] medalColors = {"#F59E0B", "#94A3B8", "#D97706"};
+            List<VBox> podiumCards = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                String[] e = entries.get(i);
+                VBox pc = new VBox(10);
+                pc.getStyleClass().add(i == 0 ? "podium-card-gold" : "podium-card");
+                HBox top = new HBox(10);
+                top.setAlignment(Pos.CENTER_LEFT);
+                Label medal = Ui.badge(medalLabels[i], medalColors[i],
+                        Theme.rgba(Color.web(medalColors[i]), 0.14), Theme.rgba(Color.web(medalColors[i]), 0.34));
+                Region sp = new Region();
+                HBox.setHgrow(sp, Priority.ALWAYS);
+                Label saldoL = new Label(e[3]);
+                saldoL.getStyleClass().add("mono-text");
+                saldoL.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: -resik-success-text;");
+                top.getChildren().addAll(medal, sp, saldoL);
+
+                HBox person = new HBox(10, Ui.avatar(e[1], 36), new VBox(2,
+                        boldLabel(e[1], 14),
+                        Ui.subtle(e[2] + " poin · Periode " + leaderboardPeriod)));
+                person.setAlignment(Pos.CENTER_LEFT);
+
+                double ratio = (double) parseNumeric(e[2]) / maxPoin;
+                pc.getChildren().addAll(top, person, AnalyticsCharts.miniProgressBar(ratio, Color.web(medalColors[i]), 5));
+                podiumCards.add(pc);
+            }
+            contentArea.getChildren().add(Ui.responsiveThreeCol(podiumCards, contentArea.widthProperty()));
+        }
+
+        // Full Ranked Contribution Breakdown Card
+        VBox rankCard = Ui.card();
+        rankCard.getChildren().add(Ui.cardHeader("Peringkat Lengkap Kontributor", "Skor poin relatif terhadap kontributor tertinggi (" + leaderboardPeriod + ")"));
+        VBox list = new VBox(8);
+        for (int i = 0; i < entries.size(); i++) {
+            String[] e = entries.get(i);
+            long pts = parseNumeric(e[2]);
+            double ratio = (double) pts / maxPoin;
+            String rankColor = i == 0 ? "#F59E0B" : i == 1 ? "#94A3B8" : i == 2 ? "#D97706" : "-resik-text-muted";
+
+            HBox row = Ui.rowCard(14);
+            Label rankL = new Label("#" + e[0]);
+            rankL.setMinWidth(32);
+            rankL.getStyleClass().add("mono-text");
+            rankL.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 800; -fx-text-fill: " + rankColor + ";");
+
+            VBox info = new VBox(5);
+            info.setMinWidth(0);
+            HBox.setHgrow(info, Priority.ALWAYS);
+            Label nm = new Label(e[1]);
+            nm.setStyle("-fx-font-size: 13.5px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
+            Color barCol = i == 0 ? Theme.TINT_AMBER : (i == 1 ? Theme.TINT_BLUE : Theme.TINT_GREEN);
+            info.getChildren().addAll(nm, AnalyticsCharts.miniProgressBar(ratio, barCol, 5));
+
+            Label ptsL = new Label(e[2] + " poin");
+            ptsL.setMinWidth(Region.USE_PREF_SIZE);
+            ptsL.getStyleClass().add("mono-text");
+            ptsL.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: -resik-success-text;");
+
+            Label salL = new Label(e[3]);
+            salL.setMinWidth(Region.USE_PREF_SIZE);
+            salL.getStyleClass().add("mono-text");
+            salL.setStyle("-fx-font-size: 12px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+
+            row.getChildren().addAll(rankL, Ui.avatar(e[1], 32), info, ptsL, salL);
+            list.getChildren().add(row);
+        }
+        rankCard.getChildren().add(list);
+        contentArea.getChildren().add(rankCard);
+    }
+
+    private static Label boldLabel(String text, double size) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-size: " + size + "px; -fx-font-weight: 700; -fx-text-fill: -resik-text;");
+        return l;
     }
 
     /* ---------------- LAPORAN PERIODE & EKSPOR ---------------- */
@@ -1714,19 +1943,30 @@ public class DashboardView {
                     ? "Periode: " + LaporanService.formatPeriode(mulai, akhir)
                     : "Semua Data (" + ringkasan.totalTransaksi() + " transaksi)");
 
+            int doneRate = ringkasan.totalTransaksi() > 0
+                    ? (int) Math.round(ringkasan.totalSelesai() * 100.0 / ringkasan.totalTransaksi()) : 0;
+            BigDecimal avgPay = ringkasan.totalSelesai() > 0 && ringkasan.totalPembayaran() != null
+                    ? ringkasan.totalPembayaran().divide(BigDecimal.valueOf(ringkasan.totalSelesai()), 0, java.math.RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            double avgKg = ringkasan.totalSelesai() > 0 ? ringkasan.totalKg() / ringkasan.totalSelesai() : 0.0;
+            long estTrees = ringkasan.estimasiCo2Kg() > 0 ? Math.max(1, Math.round(ringkasan.estimasiCo2Kg() / 12.0)) : 0;
+
             stripHost.getChildren().setAll(Ui.summaryStrip(List.of(
                     new Ui.StripMetric("Transaksi / Selesai",
                             ringkasan.totalTransaksi() + " / " + ringkasan.totalSelesai(),
-                            laporanFilterAktif ? "dalam periode terpilih" : "seluruh data tersimpan", null),
+                            doneRate + "% tingkat penyelesaian", null),
                     new Ui.StripMetric("Total Pembayaran",
                             LaporanService.formatRupiah(ringkasan.totalPembayaran()),
-                            "setoran selesai terbayar", "#17C964"),
+                            ringkasan.totalSelesai() > 0 ? "rata-rata " + LaporanService.formatRupiah(avgPay) + " / selesai" : "belum ada pembayaran",
+                            "-resik-success-text"),
                     new Ui.StripMetric("Total Sampah",
                             String.format(Locale.US, "%.1f kg", ringkasan.totalKg()),
-                            "berat aktual ditimbang", "#F59E0B"),
+                            ringkasan.totalSelesai() > 0 ? String.format(Locale.US, "rata-rata %.1f kg / setoran", avgKg) : "berat aktual ditimbang",
+                            "#F59E0B"),
                     new Ui.StripMetric("Reduksi CO2",
                             String.format(Locale.US, "%.1f kg", ringkasan.estimasiCo2Kg()),
-                            "estimasi dampak lingkungan", "#3B82F6")
+                            estTrees > 0 ? "setara ~" + estTrees + " pohon terselamatkan" : "estimasi dampak lingkungan",
+                            "#3B82F6")
             ), contentArea.widthProperty()));
 
             table.setItems(FXCollections.observableArrayList(filtered));
@@ -1833,15 +2073,17 @@ public class DashboardView {
     private void updateCharts(List<Penjemputan> dayItems, VBox chartBox) {
         chartBox.getChildren().clear();
 
-        Label chartTitle = new Label("Grafik Setoran per Kategori");
-        chartTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT + ";");
-        chartBox.getChildren().add(chartTitle);
-
         Map<String, Integer> kategoriCount = new LinkedHashMap<>();
         kategoriCount.put("ORGANIK", 0);
         kategoriCount.put("ANORGANIK", 0);
         kategoriCount.put("B3", 0);
         kategoriCount.put("RESIDU", 0);
+
+        Map<String, Double> kategoriKg = new LinkedHashMap<>();
+        kategoriKg.put("ORGANIK", 0.0);
+        kategoriKg.put("ANORGANIK", 0.0);
+        kategoriKg.put("B3", 0.0);
+        kategoriKg.put("RESIDU", 0.0);
 
         for (Penjemputan p : dayItems) {
             boolean matched = false;
@@ -1851,6 +2093,9 @@ public class DashboardView {
                         String kat = d.getSampah().getKategori().toUpperCase();
                         if (kategoriCount.containsKey(kat)) {
                             kategoriCount.put(kat, kategoriCount.get(kat) + 1);
+                            double w = d.getBeratAktual() != null ? d.getBeratAktual().doubleValue()
+                                    : (d.getEstimasiBerat() != null ? d.getEstimasiBerat().doubleValue() : 0.0);
+                            kategoriKg.put(kat, kategoriKg.get(kat) + w);
                             matched = true;
                         }
                     }
@@ -1867,71 +2112,71 @@ public class DashboardView {
             }
         }
 
+        // Top section header: Analisis Setoran per Kategori
+        HBox catHead = new HBox(10);
+        catHead.setAlignment(Pos.CENTER_LEFT);
+        VBox catTitleBox = Ui.cardHeader("Analisis Setoran per Kategori", "Jumlah, porsi persentase, dan berat per kategori");
+        HBox.setHgrow(catTitleBox, Priority.ALWAYS);
+        catHead.getChildren().addAll(catTitleBox, Ui.badge(dayItems.size() + " Setoran", Theme.neutral()));
+        chartBox.getChildren().add(catHead);
+
         if (dayItems.isEmpty()) {
-            Label empty = new Label("Belum ada data setoran untuk tanggal ini.");
-            empty.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
-            chartBox.getChildren().add(empty);
+            chartBox.getChildren().add(new EmptyState("Belum ada data periode", "Ubah rentang tanggal atau pilih Semua Bank Sampah."));
             return;
         }
 
-        CategoryAxis bx = new CategoryAxis();
-        NumberAxis by = new NumberAxis();
-        int maxBar = kategoriCount.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        int barTick = Math.max(1, (int) Math.ceil(maxBar / 4.0));
-        by.setAutoRanging(false);
-        by.setMinorTickVisible(false);
-        by.setLowerBound(0);
-        by.setUpperBound(barTick * 4);
-        by.setTickUnit(barTick);
-        BarChart<String, Number> barChart = new BarChart<>(bx, by);
-        barChart.setLegendVisible(false);
-        barChart.setAnimated(false);
-        barChart.setPrefHeight(210);
-        barChart.getStyleClass().add("glass-chart");
-        XYChart.Series<String, Number> barSeries = new XYChart.Series<>();
-        for (var entry : kategoriCount.entrySet()) {
-            barSeries.getData().add(new XYChart.Data<>(entry.getKey(), entry.getValue()));
-        }
-        barChart.getData().add(barSeries);
-        chartBox.getChildren().add(barChart);
+        List<AnalyticsCharts.CategoryBar> bars = List.of(
+                new AnalyticsCharts.CategoryBar("Organik", kategoriCount.get("ORGANIK"), Color.web("#17C964"),
+                        String.format(Locale.US, "Volume: %.1f kg", kategoriKg.get("ORGANIK"))),
+                new AnalyticsCharts.CategoryBar("Anorganik", kategoriCount.get("ANORGANIK"), Color.web("#3B82F6"),
+                        String.format(Locale.US, "Volume: %.1f kg", kategoriKg.get("ANORGANIK"))),
+                new AnalyticsCharts.CategoryBar("B3", kategoriCount.get("B3"), Color.web("#F59E0B"),
+                        String.format(Locale.US, "Volume: %.1f kg", kategoriKg.get("B3"))),
+                new AnalyticsCharts.CategoryBar("Residu", kategoriCount.get("RESIDU"), Color.web("#8B5CF6"),
+                        String.format(Locale.US, "Volume: %.1f kg", kategoriKg.get("RESIDU")))
+        );
+
+        AnalyticsCharts.CategoryColumnChart colChart = new AnalyticsCharts.CategoryColumnChart(bars);
+        colChart.setPrefHeight(196);
+        chartBox.getChildren().addAll(colChart, AnalyticsCharts.stackedRatioBar(bars));
 
         Separator sep = new Separator();
-        sep.setPadding(new Insets(8, 0, 8, 0));
+        sep.setPadding(new Insets(6, 0, 4, 0));
         chartBox.getChildren().add(sep);
 
-        Label pieTitle = new Label("Distribusi Status Penjemputan");
-        pieTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: " + Theme.TEXT + ";");
-        chartBox.getChildren().add(pieTitle);
-
+        // Lower section: Vector Donut Ring + Aligned Status Progress Breakdown
         Map<String, Integer> statusCount = new LinkedHashMap<>();
+        statusCount.put("SELESAI", 0);
+        statusCount.put("DIPROSES", 0);
+        statusCount.put("DIJADWALKAN", 0);
+        statusCount.put("MENUNGGU", 0);
+        statusCount.put("DIBATALKAN", 0);
         for (Penjemputan p : dayItems) {
-            String st = p.getStatus() != null ? p.getStatus() : "UNKNOWN";
+            String st = p.getStatus() != null ? p.getStatus().toUpperCase(Locale.ROOT) : "MENUNGGU";
             statusCount.put(st, statusCount.getOrDefault(st, 0) + 1);
         }
 
-        FlowPane pieRow = Ui.toolbar();
-        pieRow.setHgap(10);
-        pieRow.setVgap(10);
-        pieRow.setPadding(new Insets(8, 0, 0, 0));
-        for (Map.Entry<String, Integer> entry : statusCount.entrySet()) {
-            String status = entry.getKey();
-            int count = entry.getValue();
-            Theme.StatusStyle style = Theme.statusOf(status);
-            VBox statusBox = new VBox(4);
-            statusBox.setStyle("-fx-background-color: " + style.background() + ";"
-                    + " -fx-background-radius: 12;"
-                    + " -fx-border-color: " + style.border() + ";"
-                    + " -fx-border-width: 1;"
-                    + " -fx-border-radius: 12;"
-                    + " -fx-padding: 12 16;");
-            Label stLabel = new Label(status);
-            stLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: " + style.foreground() + ";");
-            Label stCount = new Label(count + " setoran");
-            stCount.setStyle("-fx-font-size: 10px; -fx-text-fill: " + style.foreground() + ";");
-            statusBox.getChildren().addAll(stLabel, stCount);
-            pieRow.getChildren().add(statusBox);
+        int selesaiCount = statusCount.getOrDefault("SELESAI", 0);
+        int selesaiPct = !dayItems.isEmpty() ? (int) Math.round(selesaiCount * 100.0 / dayItems.size()) : 0;
+
+        HBox statusHead = new HBox(10);
+        statusHead.setAlignment(Pos.CENTER_LEFT);
+        VBox statusTitleBox = Ui.cardHeader("Distribusi Status Penjemputan", "Rasio penyelesaian & antrean pada periode terpilih");
+        HBox.setHgrow(statusTitleBox, Priority.ALWAYS);
+        statusHead.getChildren().addAll(statusTitleBox, Ui.badge(selesaiPct + "% Selesai", Theme.statusOf("SELESAI")));
+        chartBox.getChildren().add(statusHead);
+
+        List<AnalyticsCharts.DonutSlice> slices = new ArrayList<>();
+        Color[] statusColors = {
+                Color.web("#17C964"), Color.web("#8B5CF6"), Color.web("#3B82F6"), Color.web("#F59E0B"), Color.web("#F31260")
+        };
+        String[] order = {"SELESAI", "DIPROSES", "DIJADWALKAN", "MENUNGGU", "DIBATALKAN"};
+        for (int i = 0; i < order.length; i++) {
+            int c = statusCount.getOrDefault(order[i], 0);
+            if (c > 0) slices.add(new AnalyticsCharts.DonutSlice(order[i], c, statusColors[i]));
         }
-        chartBox.getChildren().add(pieRow);
+
+        chartBox.getChildren().add(AnalyticsCharts.statusDonutBreakdown(slices, "Setoran"));
     }
 
     /* ---------------- RIWAYAT SETORAN ---------------- */
@@ -3338,6 +3583,12 @@ public class DashboardView {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Stok Sampah");
         contentArea.getChildren().add(pageHeader("Stok Sampah", "Akumulasi kg per kategori, siap jual ke pengepul."));
+        contentArea.getChildren().add(Ui.summaryStrip(List.of(
+                new Ui.StripMetric("Total Stok Tersimpan", "2.450 kg", "siap dijual ke mitra pengepul", null),
+                new Ui.StripMetric("Estimasi Total Margin", "Rp 1.172.000", "akumulasi 4 kategori", "-resik-success-text"),
+                new Ui.StripMetric("Kategori Terbesar", "Organik (50.6%)", "1.240 kg stok aktif", "#3B82F6")
+        ), contentArea.widthProperty()));
+
         TableView<String[]> table = quickTable(
                 new String[]{"Kategori", "Total kg", "Harga beli/kg", "Harga jual/kg", "Margin"},
                 new String[][]{
@@ -3351,13 +3602,18 @@ public class DashboardView {
         contentArea.getChildren().add(Ui.tableCard(
                 "Inventaris Stok Sampah",
                 "Estimasi margin penjualan ke mitra pengepul per kategori",
-                null, bar, table));
+                Ui.badge("4 Kategori", Theme.neutral()), bar, table));
     }
 
     private void showLaporanBank() {
         contentArea.getChildren().clear();
         titleBar.setPageTitle("Laporan Bank");
         contentArea.getChildren().add(pageHeader("Laporan Bank", "Performa bank sampah per periode."));
+        contentArea.getChildren().add(Ui.summaryStrip(List.of(
+                new Ui.StripMetric("Setoran Bulan Ini", "87", "+22 minggu ini", null),
+                new Ui.StripMetric("Total Volume", "410 kg", "96 kg minggu ini", "#F59E0B"),
+                new Ui.StripMetric("Pendapatan Bulan Ini", "Rp 1.102.000", "Rp 1.000.000 telah dicairkan", "-resik-success-text")
+        ), contentArea.widthProperty()));
         TableView<String[]> table = quickTable(
                 new String[]{"Periode", "Setoran", "Total kg", "Pendapatan", "Pencairan"},
                 new String[][]{
@@ -3377,6 +3633,8 @@ public class DashboardView {
         switch (id) {
             case "penjemputan" -> showPenjemputan();
             case "laporan" -> showLaporanHarian();
+            case "dompet" -> showDompet();
+            case "leaderboard" -> showLeaderboard();
             case "sampah" -> showSampah();
             case "profil" -> showProfil();
             case "riwayat" -> showRiwayatSetoran();

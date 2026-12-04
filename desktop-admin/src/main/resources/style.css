@@ -636,12 +636,62 @@
     -fx-border-width: 1;
     -fx-border-radius: 999;
     -fx-padding: 4 11;
+    -fx-cursor: hand;
+}
+
+.chart-legend-chip:hover {
+    -fx-background-color: -resik-hover;
+    -fx-border-color: -resik-border-default;
+}
+
+.chart-legend-chip-muted {
+    -fx-opacity: 0.42;
 }
 
 .chart-legend-text {
     -fx-font-size: 11.5px;
     -fx-font-weight: 600;
     -fx-text-fill: -resik-text-secondary;
+}
+
+.chart-hover-card {
+    -fx-background-color: -resik-surface-2;
+    -fx-background-radius: 12;
+    -fx-border-color: -resik-border-default;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.34), 16, 0, 0, 5);
+}
+
+.analytics-mini-strip {
+    -fx-background-color: -resik-recessed;
+    -fx-background-radius: 14;
+    -fx-border-color: -resik-border-subtle;
+    -fx-border-width: 1;
+    -fx-border-radius: 14;
+    -fx-padding: 9 14;
+}
+
+.analytics-mini-cell {
+    -fx-padding: 2 6;
+}
+
+.podium-card {
+    -fx-background-color: -resik-surface-2;
+    -fx-background-radius: 18;
+    -fx-border-color: -resik-border-subtle;
+    -fx-border-width: 1;
+    -fx-border-radius: 18;
+    -fx-padding: 16 18;
+}
+
+.podium-card-gold {
+    -fx-background-color: -resik-surface-2;
+    -fx-background-radius: 18;
+    -fx-border-color: rgba(245,158,11,0.36);
+    -fx-border-width: 1.2;
+    -fx-border-radius: 18;
+    -fx-padding: 16 18;
 }
 
 /* Segmented Filter Pills */
