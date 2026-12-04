@@ -1,11 +1,13 @@
 package com.resik.admin.ui;
 
 import com.resik.admin.config.AppConfig;
+import com.resik.admin.dao.TransaksiDAO;
 import com.resik.admin.model.Penjemputan;
 import com.resik.admin.model.Sampah;
 import com.resik.admin.service.ApiClient;
 import com.resik.admin.service.ApiService;
 import com.resik.admin.service.DummyData;
+import com.resik.admin.service.LaporanService;
 import com.resik.admin.ui.design.EmptyState;
 import com.resik.admin.ui.design.GlassCanvas;
 import com.resik.admin.ui.design.Icon;
@@ -86,6 +88,11 @@ public class DashboardView {
     private String eduFilter = "Semua";
     private String dompetMode = "Masyarakat";
     private String laporanBank = "Semua Bank Sampah";
+    private LocalDate laporanTglMulai = LocalDate.now().minusDays(30);
+    private LocalDate laporanTglAkhir = LocalDate.now();
+    private boolean laporanFilterAktif = false;
+    private final TransaksiDAO transaksiDAO = new TransaksiDAO();
+    private final LaporanService laporanService = new LaporanService();
     private int unreadChat = 0;
     private int totalUserCount = 0;
     private Label chatUnreadLabel;
@@ -1457,121 +1464,173 @@ public class DashboardView {
         contentArea.getChildren().add(list);
     }
 
-    /* ---------------- LAPORAN HARIAN ---------------- */
+    /* ---------------- LAPORAN PERIODE & EKSPOR ---------------- */
 
     private void showLaporanHarian() {
         contentArea.getChildren().clear();
-        contentArea.getChildren().add(pageHeader("Laporan Harian", "Statistik setoran dan pembayaran per hari."));
+        contentArea.getChildren().add(pageHeader(
+                "Laporan Periode & Ekspor",
+                "Filter rentang tanggal, ringkasan agregasi periode, serta ekspor CSV dan PDF (OpenPDF 1.3.30)."));
 
         ComboBox<String> bankCombo = Ui.comboBox();
         bankCombo.setItems(FXCollections.observableArrayList(
                 "Semua Bank Sampah", "Resik Pusat", "Resik Selatan", "Resik Timur", "Resik Barat"));
         bankCombo.setValue(laporanBank);
-        bankCombo.setPrefWidth(240);
-        bankCombo.setOnAction(e -> {
-            laporanBank = bankCombo.getValue();
-            showLaporanHarian();
-        });
-        contentArea.getChildren().add(bankCombo);
+        bankCombo.setPrefWidth(210);
 
-        DatePicker datePicker = Ui.datePicker();
-        datePicker.setValue(LocalDate.now());
-        Label dateLabel = new Label("Pilih tanggal:");
-        dateLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+        DatePicker txtTglMulai = Ui.datePicker();
+        txtTglMulai.setValue(laporanTglMulai);
+        txtTglMulai.setPrefWidth(150);
 
-        HBox dateBox = new HBox(10);
-        dateBox.setAlignment(Pos.CENTER_LEFT);
-        dateBox.getChildren().addAll(dateLabel, datePicker);
-        dateBox.getChildren().add(Ui.button("Export CSV", "btn-primary", e -> {
-            LocalDate selected = datePicker.getValue();
-            java.io.File file = chooseExportFile("Export Laporan CSV", "Laporan-Resik-" + selected + ".csv", "CSV Files (*.csv)", "*.csv");
-            if (file == null) return;
-            try (java.io.PrintWriter pw = new java.io.PrintWriter(file, java.nio.charset.StandardCharsets.UTF_8)) {
-                pw.println("Tanggal,ID,Alamat,Status,Total Pembayaran");
-                int totalSetoran = 0;
-                BigDecimal totalPembayaran = BigDecimal.ZERO;
-                double totalKg = 0;
-                for (Penjemputan p : penjemputanData) {
-                    if (p.getTanggalJemput() != null && p.getTanggalJemput().equals(selected) && "SELESAI".equals(p.getStatus()) && matchesBank(p)) {
-                        totalSetoran++;
-                        BigDecimal total = p.getTransaksi() != null ? p.getTransaksi().getTotalHarga() : BigDecimal.ZERO;
-                        totalPembayaran = totalPembayaran.add(total);
-                        if (p.getDetailList() != null) for (var d : p.getDetailList()) if (d.getBeratAktual() != null) totalKg += d.getBeratAktual().doubleValue();
-                        String safeAlamat = p.getAlamat() != null ? p.getAlamat().replace("\"", "\"\"") : "";
-                        pw.println(selected + "," + String.format("#%03d", p.getId()) + ",\"" + safeAlamat + "\"," + p.getStatus() + ",Rp " + total);
-                    }
-                }
-                pw.println();
-                pw.println("Total Setoran," + totalSetoran);
-                pw.println("Total Pembayaran,Rp " + totalPembayaran);
-                pw.println("Total Sampah (kg)," + String.format(Locale.US, "%.1f", totalKg));
-                pw.println("Estimasi CO2 Reduction (kg)," + String.format(Locale.US, "%.1f", totalKg * 2));
-                CrudDialog.showInfo("Berhasil", "Laporan CSV di-export ke:\n" + file.getAbsolutePath());
-            } catch (Exception ex) {
-                CrudDialog.showInfo("Error", "Gagal export: " + ex.getMessage());
-            }
-        }));
-        dateBox.getChildren().add(Ui.button("Export PDF", "btn-secondary", e -> exportLaporanPdf(datePicker.getValue())));
-        contentArea.getChildren().add(dateBox);
+        DatePicker txtTglAkhir = Ui.datePicker();
+        txtTglAkhir.setValue(laporanTglAkhir);
+        txtTglAkhir.setPrefWidth(150);
 
-        VBox statsCard = Ui.card();
+        Label lblMulai = new Label("Mulai:");
+        lblMulai.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
+        Label lblAkhir = new Label("Akhir:");
+        lblAkhir.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
-        Runnable updateStats = () -> {
-            LocalDate selected = datePicker.getValue();
-            statsCard.getChildren().clear();
-            int totalSetoran = 0;
-            BigDecimal totalPembayaran = BigDecimal.ZERO;
-            double totalKg = 0;
-            for (Penjemputan p : penjemputanData) {
-                if (p.getTanggalJemput() != null && p.getTanggalJemput().equals(selected) && "SELESAI".equals(p.getStatus()) && matchesBank(p)) {
-                    totalSetoran++;
-                    if (p.getTransaksi() != null) totalPembayaran = totalPembayaran.add(p.getTransaksi().getTotalHarga());
-                    if (p.getDetailList() != null) for (var d : p.getDetailList()) if (d.getBeratAktual() != null) totalKg += d.getBeratAktual().doubleValue();
-                }
-            }
-            Label t1 = new Label("Setoran Selesai: " + totalSetoran);
-            t1.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.TEXT + ";");
-            Label t2 = new Label("Total Pembayaran: Rp " + totalPembayaran);
-            t2.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.ACCENT + ";");
-            Label t3 = new Label(String.format("Total Sampah: %.1f kg", totalKg));
-            t3.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.WARNING + ";");
-            Label t4 = new Label(String.format("Estimasi CO2 Reduction: %.1f kg", totalKg * 2));
-            t4.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + Theme.SUCCESS + ";");
-            statsCard.getChildren().addAll(t1, t2, t3, t4);
-        };
-        datePicker.valueProperty().addListener((obs, o, n) -> updateStats.run());
-        updateStats.run();
-        contentArea.getChildren().add(statsCard);
+        Label periodeBadge = Ui.badge(
+                laporanFilterAktif ? "Periode: " + LaporanService.formatPeriode(laporanTglMulai, laporanTglAkhir) : "Periode: Semua Data",
+                Theme.ACCENT, Theme.ACCENT_SOFT, Theme.ACCENT_BORDER);
 
+        HBox statsRow = new HBox(14);
         TableView<Penjemputan> table = styledTable();
         TableColumn<Penjemputan, String> tc1 = new TableColumn<>("ID");
-        tc1.setCellValueFactory(d -> new SimpleStringProperty("#" + d.getValue().getId()));
+        tc1.setCellValueFactory(d -> new SimpleStringProperty(String.format("#%03d", d.getValue().getId())));
+        TableColumn<Penjemputan, String> tcTgl = new TableColumn<>("Tanggal");
+        tcTgl.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getTanggalJemput() != null ? d.getValue().getTanggalJemput().toString() : "-"));
         TableColumn<Penjemputan, String> tc2 = new TableColumn<>("Alamat");
         tc2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getAlamat()));
         TableColumn<Penjemputan, String> tc3 = new TableColumn<>("Status");
         tc3.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getStatus()));
         TableColumn<Penjemputan, String> tc4 = new TableColumn<>("Total");
-        tc4.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getTransaksi() != null ? "Rp " + d.getValue().getTransaksi().getTotalHarga() : "-"));
-        table.getColumns().addAll(tc1, tc2, tc3, tc4);
+        tc4.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getTransaksi() != null && d.getValue().getTransaksi().getTotalHarga() != null
+                        ? LaporanService.formatRupiah(d.getValue().getTransaksi().getTotalHarga()) : "-"));
+        table.getColumns().addAll(tc1, tcTgl, tc2, tc3, tc4);
 
         VBox chartBox = Ui.card();
 
-        Runnable updateTable = () -> {
-            LocalDate selected = datePicker.getValue();
-            List<Penjemputan> dayItems = penjemputanData.stream()
-                    .filter(p -> p.getTanggalJemput() != null && p.getTanggalJemput().equals(selected) && matchesBank(p))
-                    .toList();
-            table.setItems(FXCollections.observableArrayList(dayItems));
-            updateCharts(dayItems, chartBox);
+        final List<Penjemputan>[] currentFilteredRef = new List[]{List.of()};
+        final TransaksiDAO.RingkasanPeriode[] currentSummaryRef = new TransaksiDAO.RingkasanPeriode[]{null};
+
+        Runnable refreshLaporan = () -> {
+            LocalDate mulai = laporanFilterAktif ? laporanTglMulai : null;
+            LocalDate akhir = laporanFilterAktif ? laporanTglAkhir : null;
+
+            List<Penjemputan> filtered = transaksiDAO.getByPeriode(penjemputanData, mulai, akhir, this::matchesBank);
+            TransaksiDAO.RingkasanPeriode ringkasan = transaksiDAO.getRingkasanPeriode(filtered);
+            currentFilteredRef[0] = filtered;
+            currentSummaryRef[0] = ringkasan;
+
+            periodeBadge.setText(laporanFilterAktif
+                    ? "Periode: " + LaporanService.formatPeriode(mulai, akhir)
+                    : "Periode: Semua Data (" + ringkasan.totalTransaksi() + " transaksi)");
+
+            statsRow.getChildren().clear();
+            StatCard cTrx = new StatCard("Transaksi / Selesai",
+                    ringkasan.totalTransaksi() + " / " + ringkasan.totalSelesai(), Icon.RIWAYAT, Theme.TINT_BLUE);
+            cTrx.setHint(laporanFilterAktif ? "dalam periode terpilih" : "seluruh data tersimpan");
+            StatCard cPay = new StatCard("Total Pembayaran",
+                    LaporanService.formatRupiah(ringkasan.totalPembayaran()), Icon.WALLET, Theme.TINT_GREEN);
+            cPay.setHint("setoran selesai terbayar");
+            StatCard cKg = new StatCard("Total Sampah",
+                    String.format(Locale.US, "%.1f kg", ringkasan.totalKg()), Icon.TIMBANG, Theme.TINT_AMBER);
+            cKg.setHint("berat aktual ditimbang");
+            StatCard cCo2 = new StatCard("Reduksi CO2",
+                    String.format(Locale.US, "%.1f kg", ringkasan.estimasiCo2Kg()), Icon.SAMPAH, Theme.TINT_VIOLET);
+            cCo2.setHint("estimasi dampak lingkungan");
+            HBox.setHgrow(cTrx, Priority.ALWAYS);
+            HBox.setHgrow(cPay, Priority.ALWAYS);
+            HBox.setHgrow(cKg, Priority.ALWAYS);
+            HBox.setHgrow(cCo2, Priority.ALWAYS);
+            statsRow.getChildren().addAll(cTrx, cPay, cKg, cCo2);
+
+            table.setItems(FXCollections.observableArrayList(filtered));
+            updateCharts(filtered, chartBox);
         };
-        datePicker.valueProperty().addListener((obs, o, n) -> updateTable.run());
-        updateTable.run();
+
+        bankCombo.setOnAction(e -> {
+            laporanBank = bankCombo.getValue();
+            refreshLaporan.run();
+        });
+
+        Button btnFilter = Ui.button("Filter", "btn-primary", e -> {
+            LocalDate mulai = txtTglMulai.getValue();
+            LocalDate akhir = txtTglAkhir.getValue();
+            try {
+                laporanService.validasiPeriode(mulai, akhir);
+                laporanTglMulai = mulai;
+                laporanTglAkhir = akhir;
+                laporanFilterAktif = true;
+                refreshLaporan.run();
+                if (!AppConfig.DEMO_MODE) {
+                    new Thread(() -> transaksiDAO.fetchServerRingkasanPeriode(mulai, akhir), "fetch-ringkasan-periode").start();
+                }
+            } catch (IllegalArgumentException ex) {
+                CrudDialog.showInfo("Validasi Periode", ex.getMessage());
+            }
+        });
+
+        Button btnSemua = Ui.button("Semua", "btn-secondary", e -> {
+            laporanFilterAktif = false;
+            refreshLaporan.run();
+        });
+
+        Button btnCsv = Ui.button("Ekspor CSV", "btn-secondary", e -> {
+            LocalDate mulai = laporanFilterAktif ? laporanTglMulai : null;
+            LocalDate akhir = laporanFilterAktif ? laporanTglAkhir : null;
+            String suffix = laporanFilterAktif ? (mulai + "_sd_" + akhir) : "Semua-Periode";
+            java.io.File file = chooseExportFile("Ekspor Laporan CSV", "Laporan-Resik-" + suffix + ".csv", "CSV Files (*.csv)", "*.csv");
+            if (file == null) return;
+            try {
+                laporanService.eksporLaporanCsv(currentFilteredRef[0], currentSummaryRef[0], mulai, akhir, laporanBank, file);
+                recordAudit("EXPORT_CSV", "Ekspor laporan CSV (" + LaporanService.formatPeriode(mulai, akhir) + ")");
+                CrudDialog.showInfo("Berhasil", "Laporan CSV berhasil diekspor ke:\n" + file.getAbsolutePath());
+            } catch (Exception ex) {
+                CrudDialog.showInfo("Error", "Gagal ekspor CSV: " + ex.getMessage());
+            }
+        });
+
+        Button btnPdf = Ui.button("Ekspor PDF", "btn-primary", e -> {
+            LocalDate mulai = laporanFilterAktif ? laporanTglMulai : null;
+            LocalDate akhir = laporanFilterAktif ? laporanTglAkhir : null;
+            String suffix = laporanFilterAktif ? (mulai + "_sd_" + akhir) : "Semua-Periode";
+            java.io.File file = chooseExportFile("Ekspor Laporan PDF", "Laporan-Resik-" + suffix + ".pdf", "PDF Files (*.pdf)", "*.pdf");
+            if (file == null) return;
+            try {
+                laporanService.eksporLaporanPdf(currentFilteredRef[0], currentSummaryRef[0], mulai, akhir, laporanBank, file);
+                recordAudit("EXPORT_PDF", "Ekspor laporan PDF (" + LaporanService.formatPeriode(mulai, akhir) + ")");
+                CrudDialog.showInfo("Berhasil", "Laporan PDF (OpenPDF) berhasil diekspor ke:\n" + file.getAbsolutePath());
+            } catch (Exception ex) {
+                CrudDialog.showInfo("Error", "Gagal ekspor PDF: " + ex.getMessage());
+            }
+        });
+
+        HBox toolbarTop = new HBox(10);
+        toolbarTop.setAlignment(Pos.CENTER_LEFT);
+        toolbarTop.getChildren().addAll(bankCombo, lblMulai, txtTglMulai, lblAkhir, txtTglAkhir, btnFilter, btnSemua);
+
+        HBox toolbarExport = new HBox(10);
+        toolbarExport.setAlignment(Pos.CENTER_LEFT);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        toolbarExport.getChildren().addAll(periodeBadge, spacer, btnCsv, btnPdf);
+
+        VBox toolbarCard = Ui.card();
+        toolbarCard.getChildren().addAll(toolbarTop, toolbarExport);
+        contentArea.getChildren().addAll(toolbarCard, statsRow);
+
+        refreshLaporan.run();
 
         HBox reportCols = new HBox(16);
         HBox.setHgrow(table, Priority.ALWAYS);
         HBox.setHgrow(chartBox, Priority.ALWAYS);
-        table.setPrefWidth(480);
-        chartBox.setPrefWidth(400);
+        table.setPrefWidth(520);
+        chartBox.setPrefWidth(380);
         reportCols.getChildren().addAll(table, chartBox);
         contentArea.getChildren().add(reportCols);
     }
@@ -2760,40 +2819,6 @@ public class DashboardView {
         fc.setInitialDirectory(desktopDir.isDirectory() ? desktopDir : new java.io.File(System.getProperty("user.home")));
         fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter(extDesc, extPattern));
         return fc.showSaveDialog(view.getScene().getWindow());
-    }
-
-    private void exportLaporanPdf(LocalDate selected) {
-        java.io.File file = chooseExportFile("Export Laporan PDF", "Laporan-Resik-" + selected + ".pdf", "PDF Files (*.pdf)", "*.pdf");
-        if (file == null) return;
-        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(file)) {
-            com.lowagie.text.Document doc = new com.lowagie.text.Document();
-            com.lowagie.text.pdf.PdfWriter.getInstance(doc, fos);
-            doc.open();
-            doc.add(new com.lowagie.text.Paragraph("LAPORAN HARIAN RESIK"));
-            doc.add(new com.lowagie.text.Paragraph("Tanggal: " + selected));
-            doc.add(new com.lowagie.text.Paragraph(" "));
-            int totalSetoran = 0;
-            BigDecimal totalPembayaran = BigDecimal.ZERO;
-            double totalKg = 0;
-            for (Penjemputan p : penjemputanData) {
-                if (p.getTanggalJemput() != null && p.getTanggalJemput().equals(selected) && "SELESAI".equals(p.getStatus()) && matchesBank(p)) {
-                    totalSetoran++;
-                    BigDecimal total = p.getTransaksi() != null ? p.getTransaksi().getTotalHarga() : BigDecimal.ZERO;
-                    totalPembayaran = totalPembayaran.add(total);
-                    if (p.getDetailList() != null) for (var d : p.getDetailList()) if (d.getBeratAktual() != null) totalKg += d.getBeratAktual().doubleValue();
-                    doc.add(new com.lowagie.text.Paragraph(String.format("#%03d | %s | %s | Rp %s", p.getId(), p.getAlamat(), p.getStatus(), total)));
-                }
-            }
-            doc.add(new com.lowagie.text.Paragraph(" "));
-            doc.add(new com.lowagie.text.Paragraph("Total Setoran: " + totalSetoran));
-            doc.add(new com.lowagie.text.Paragraph("Total Pembayaran: Rp " + totalPembayaran));
-            doc.add(new com.lowagie.text.Paragraph(String.format("Total Sampah: %.1f kg", totalKg)));
-            doc.add(new com.lowagie.text.Paragraph(String.format("Estimasi CO2 Reduction: %.1f kg", totalKg * 2)));
-            doc.close();
-            CrudDialog.showInfo("Berhasil", "Laporan PDF di-export ke:\n" + file.getAbsolutePath());
-        } catch (Exception ex) {
-            CrudDialog.showInfo("Error", "Gagal export PDF: " + ex.getMessage());
-        }
     }
 
     private void pilihFileGambar(String judul) {
