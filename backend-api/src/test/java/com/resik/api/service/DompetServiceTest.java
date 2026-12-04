@@ -1,0 +1,82 @@
+package com.resik.api.service;
+
+import com.resik.api.entity.DompetDigital;
+import com.resik.api.entity.DompetTransaksi;
+import com.resik.api.entity.Masyarakat;
+import com.resik.api.repository.DompetDigitalRepository;
+import com.resik.api.repository.DompetTransaksiRepository;
+import com.resik.api.repository.TransaksiRepository;
+import com.resik.api.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DompetServiceTest {
+
+    @Mock private UserRepository userRepo;
+    @Mock private DompetDigitalRepository dompetRepo;
+    @Mock private DompetTransaksiRepository dompetTrxRepo;
+    @Mock private TransaksiRepository transaksiRepo;
+    @Mock private AuditLogService auditLogService;
+
+    private DompetService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new DompetService(userRepo, dompetRepo, dompetTrxRepo, transaksiRepo, auditLogService);
+    }
+
+    @Test
+    void tarikSaldo_berhasilMengurangiSaldoDanCatatDebitLedger() {
+        Masyarakat warga = new Masyarakat();
+        warga.setId(7L);
+        warga.setNama("Rina");
+        warga.setSaldoDompet(new BigDecimal("50000"));
+
+        DompetDigital dompet = new DompetDigital();
+        dompet.setId(1L);
+        dompet.setUser(warga);
+        dompet.setSaldo(new BigDecimal("50000"));
+
+        when(userRepo.findByIdForUpdate(7L)).thenReturn(Optional.of(warga));
+        when(dompetRepo.findByUserIdForUpdate(7L)).thenReturn(Optional.of(dompet));
+
+        Map<String, Object> res = service.tarik(7L, new BigDecimal("20000"), "BCA 123456");
+
+        assertEquals("BERHASIL", res.get("status"));
+        assertEquals(0, new BigDecimal("30000").compareTo((BigDecimal) res.get("saldoBaru")));
+        assertEquals(0, new BigDecimal("30000").compareTo(warga.getSaldoDompet()));
+        assertEquals(0, new BigDecimal("30000").compareTo(dompet.getSaldo()));
+        verify(dompetTrxRepo).save(any(DompetTransaksi.class));
+    }
+
+    @Test
+    void tarikSaldo_ditolakJikaSaldoKurang() {
+        Masyarakat warga = new Masyarakat();
+        warga.setId(7L);
+        warga.setSaldoDompet(new BigDecimal("10000"));
+        when(userRepo.findByIdForUpdate(7L)).thenReturn(Optional.of(warga));
+
+        assertThrows(IllegalStateException.class, () -> service.tarik(7L, new BigDecimal("25000"), "BCA"));
+        verify(userRepo, never()).save(any());
+        verify(dompetTrxRepo, never()).save(any());
+    }
+
+    @Test
+    void tarikSaldo_ditolakJikaJumlahNegatifAtauNol() {
+        assertThrows(IllegalArgumentException.class, () -> service.tarik(7L, new BigDecimal("-5000"), "BCA"));
+        assertThrows(IllegalArgumentException.class, () -> service.tarik(7L, BigDecimal.ZERO, "BCA"));
+        verifyNoInteractions(userRepo, dompetRepo, dompetTrxRepo);
+    }
+}
