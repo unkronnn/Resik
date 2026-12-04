@@ -3,6 +3,7 @@ package com.resik.api.config;
 import com.resik.api.security.JwtAuthFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -40,17 +41,12 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/sampah").permitAll()
-                .requestMatchers("/api/sampah/**").permitAll()
-                .requestMatchers("/api/leaderboard").permitAll()
-                .requestMatchers("/api/lokasi").permitAll()
-                .requestMatchers("/api/lokasi/**").permitAll()
-                .requestMatchers("/api/penjemputan").permitAll()
-                .requestMatchers("/api/penjemputan/**").permitAll()
-                .requestMatchers("/api/dompet/**").permitAll()
-                .requestMatchers("/api/chat/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/sampah", "/api/sampah/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/lokasi", "/api/lokasi/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/edukasi", "/api/edukasi/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/leaderboard").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/laporan/lingkungan").permitAll()
                 .requestMatchers("/ws/**").permitAll()
-                .requestMatchers("/api/laporan/lingkungan").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

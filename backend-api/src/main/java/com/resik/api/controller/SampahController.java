@@ -1,59 +1,62 @@
 package com.resik.api.controller;
 
 import com.resik.api.entity.Sampah;
-import com.resik.api.repository.SampahRepository;
+import com.resik.api.service.SampahService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/sampah")
 public class SampahController {
 
-    private final SampahRepository sampahRepo;
+    private final SampahService sampahService;
 
-    public SampahController(SampahRepository sampahRepo) {
-        this.sampahRepo = sampahRepo;
+    public SampahController(SampahService sampahService) {
+        this.sampahService = sampahService;
     }
 
     @GetMapping
-    public List<Sampah> getAll() {
-        return sampahRepo.findByIsActiveTrue();
+    public List<Sampah> getAll(@RequestParam(required = false) String q) {
+        return (q != null && !q.isBlank()) ? sampahService.search(q) : sampahService.getAllActive();
+    }
+
+    @GetMapping("/search")
+    public List<Sampah> search(@RequestParam String q) {
+        return sampahService.search(q);
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Sampah> getById(@PathVariable Long id) {
-        return sampahRepo.findById(id)
+        return sampahService.getById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/kategori/{kategori}")
     public List<Sampah> getByKategori(@PathVariable String kategori) {
-        return sampahRepo.findByKategori(kategori);
+        return sampahService.getByKategori(kategori);
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public Sampah create(@RequestBody Sampah sampah) {
-        return sampahRepo.save(sampah);
+        return sampahService.create(sampah);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public ResponseEntity<Sampah> update(@PathVariable Long id, @RequestBody Sampah req) {
-        return sampahRepo.findById(id).map(s -> {
-            s.setKategori(req.getKategori());
-            s.setNama(req.getNama());
-            s.setHargaPerKg(req.getHargaPerKg());
-            s.setDeskripsi(req.getDeskripsi());
-            s.setIsActive(req.getIsActive());
-            return ResponseEntity.ok(sampahRepo.save(s));
-        }).orElse(ResponseEntity.notFound().build());
+        return sampahService.update(id, req)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        sampahRepo.deleteById(id);
+        sampahService.delete(id);
         return ResponseEntity.noContent().build();
     }
 }

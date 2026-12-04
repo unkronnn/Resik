@@ -3,6 +3,7 @@ package com.resik.api.controller;
 import com.resik.api.entity.LokasiBankSampah;
 import com.resik.api.repository.LokasiBankSampahRepository;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -27,11 +28,13 @@ public class LokasiController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public LokasiBankSampah create(@RequestBody LokasiBankSampah lokasi) {
         return repo.save(lokasi);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public ResponseEntity<LokasiBankSampah> update(@PathVariable Long id, @RequestBody LokasiBankSampah req) {
         return repo.findById(id).map(l -> {
             l.setNama(req.getNama());
@@ -46,6 +49,7 @@ public class LokasiController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         repo.deleteById(id);
         return ResponseEntity.noContent().build();

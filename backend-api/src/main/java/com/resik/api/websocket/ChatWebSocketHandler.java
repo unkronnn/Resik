@@ -129,7 +129,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         for (String param : query.split("&")) {
             if (param.startsWith("userId=")) {
                 try {
-                    return Long.parseLong(param.substring(8));
+                    return Long.parseLong(param.substring(7));
                 } catch (NumberFormatException e) {
                     return null;
                 }

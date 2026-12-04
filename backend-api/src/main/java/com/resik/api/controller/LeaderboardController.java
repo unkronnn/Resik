@@ -1,8 +1,7 @@
 package com.resik.api.controller;
 
-import com.resik.api.entity.User;
+import com.resik.api.entity.Masyarakat;
 import com.resik.api.repository.UserRepository;
-import com.resik.api.repository.TransaksiRepository;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
@@ -18,21 +17,15 @@ public class LeaderboardController {
 
     @GetMapping
     public List<Map<String, Object>> getLeaderboard() {
-        List<User> users = userRepo.findAll().stream()
-                .filter(u -> "MASYARAKAT".equals(u.getRole()))
-                .sorted((a, b) -> Integer.compare(
-                        b.getPoinReward() != null ? b.getPoinReward() : 0,
-                        a.getPoinReward() != null ? a.getPoinReward() : 0))
-                .toList();
-
+        List<Masyarakat> users = userRepo.findLeaderboardOrderByPoinDesc();
         List<Map<String, Object>> result = new ArrayList<>();
         int rank = 1;
-        for (User u : users) {
+        for (Masyarakat u : users) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("rank", rank++);
             m.put("userId", u.getId());
             m.put("nama", u.getNama());
-            m.put("poin", u.getPoinReward());
+            m.put("poin", u.getPoinReward() != null ? u.getPoinReward() : 0);
             m.put("saldo", u.getSaldoDompet());
             result.add(m);
         }

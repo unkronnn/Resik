@@ -1,9 +1,8 @@
 package com.resik.api.controller;
 
-import com.resik.api.entity.User;
-import com.resik.api.repository.UserRepository;
-import com.resik.api.repository.TransaksiRepository;
+import com.resik.api.service.DompetService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
@@ -13,78 +12,50 @@ import java.util.*;
 @RequestMapping("/api/dompet")
 public class DompetController {
 
-    private final UserRepository userRepo;
-    private final TransaksiRepository transaksiRepo;
+    private final DompetService dompetService;
 
-    public DompetController(UserRepository userRepo, TransaksiRepository transaksiRepo) {
-        this.userRepo = userRepo;
-        this.transaksiRepo = transaksiRepo;
+    public DompetController(DompetService dompetService) {
+        this.dompetService = dompetService;
     }
 
     @GetMapping("/saldo")
     public ResponseEntity<Map<String, Object>> getSaldo(Authentication auth) {
         Long userId = (Long) auth.getPrincipal();
-        User user = userRepo.findById(userId).orElseThrow();
-
-        Map<String, Object> res = new HashMap<>();
-        res.put("saldo", user.getSaldoDompet());
-        res.put("poinReward", user.getPoinReward());
-        return ResponseEntity.ok(res);
+        return ResponseEntity.ok(dompetService.getSaldo(userId));
     }
 
     @GetMapping("/riwayat")
-    public List<?> getRiwayat(Authentication auth) {
+    public List<Map<String, Object>> getRiwayat(Authentication auth) {
         Long userId = (Long) auth.getPrincipal();
-        return transaksiRepo.findByPenjemputanUserId(userId);
+        return dompetService.getRiwayat(userId);
     }
 
     @GetMapping("/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public List<Map<String, Object>> getAllSaldo() {
-        List<User> users = userRepo.findAll();
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (User u : users) {
-            Map<String, Object> m = new HashMap<>();
-            m.put("userId", u.getId());
-            m.put("nama", u.getNama());
-            m.put("saldo", u.getSaldoDompet());
-            m.put("poin", u.getPoinReward());
-            result.add(m);
-        }
-        return result;
+        return dompetService.getAllSaldo();
     }
 
     @PutMapping("/topup/{userId}")
-    public ResponseEntity<Map<String, Object>> topup(@PathVariable Long userId, @RequestBody Map<String, BigDecimal> req) {
-        User user = userRepo.findById(userId).orElseThrow();
-        BigDecimal jumlah = req.get("jumlah");
-        user.setSaldoDompet(user.getSaldoDompet().add(jumlah));
-        userRepo.save(user);
-
-        Map<String, Object> res = new HashMap<>();
-        res.put("status", "BERHASIL");
-        res.put("saldoBaru", user.getSaldoDompet());
-        return ResponseEntity.ok(res);
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    public ResponseEntity<Map<String, Object>> topup(@PathVariable Long userId, @RequestBody Map<String, Object> req) {
+        BigDecimal jumlah = toBigDecimal(req.get("jumlah"));
+        String deskripsi = req.get("deskripsi") != null ? req.get("deskripsi").toString() : null;
+        return ResponseEntity.ok(dompetService.topup(userId, jumlah, deskripsi));
     }
 
     @PutMapping("/tarik")
-    public ResponseEntity<Map<String, Object>> tarik(Authentication auth, @RequestBody Map<String, BigDecimal> req) {
+    public ResponseEntity<Map<String, Object>> tarik(Authentication auth, @RequestBody Map<String, Object> req) {
         Long userId = (Long) auth.getPrincipal();
-        User user = userRepo.findById(userId).orElseThrow();
-        BigDecimal jumlah = req.get("jumlah");
+        BigDecimal jumlah = toBigDecimal(req.get("jumlah"));
+        String rekening = req.get("rekening") != null ? req.get("rekening").toString() : null;
+        return ResponseEntity.ok(dompetService.tarik(userId, jumlah, rekening));
+    }
 
-        if (user.getSaldoDompet().compareTo(jumlah) < 0) {
-            Map<String, Object> err = new HashMap<>();
-            err.put("status", "GAGAL");
-            err.put("pesan", "Saldo tidak mencukupi");
-            return ResponseEntity.badRequest().body(err);
-        }
-
-        user.setSaldoDompet(user.getSaldoDompet().subtract(jumlah));
-        userRepo.save(user);
-
-        Map<String, Object> res = new HashMap<>();
-        res.put("status", "BERHASIL");
-        res.put("saldoBaru", user.getSaldoDompet());
-        return ResponseEntity.ok(res);
+    private BigDecimal toBigDecimal(Object val) {
+        if (val == null) return null;
+        if (val instanceof BigDecimal bd) return bd;
+        if (val instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        return new BigDecimal(val.toString().trim());
     }
 }
