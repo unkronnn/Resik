@@ -9,6 +9,7 @@ import com.resik.admin.ui.design.AnalyticsCharts;
 import com.resik.admin.ui.design.EmptyState;
 import com.resik.admin.ui.design.Theme;
 import com.resik.admin.ui.design.Ui;
+import com.resik.admin.util.FormValidator;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -121,14 +122,19 @@ public final class DompetPanel {
                                 List.of(new CrudDialog.FormField("jumlah", "Jumlah Top-up (Rp)", "50000")), null
                         ).ifPresent(vals -> {
                             try {
-                                BigDecimal amt = new BigDecimal(vals.getOrDefault("jumlah", "0").trim());
+                                BigDecimal amt = FormValidator.parsePositiveDecimal(vals.get("jumlah"), "Jumlah top-up");
                                 Object uidObj = d.get("userId");
-                                if (!AppConfig.DEMO_MODE && uidObj instanceof Number) {
+                                if (!AppConfig.DEMO_MODE) {
+                                    if (!(uidObj instanceof Number)) {
+                                        throw new IllegalStateException("ID pengguna tidak valid untuk proses top-up.");
+                                    }
                                     ApiService.topupDompet(((Number) uidObj).longValue(), amt.doubleValue());
                                 }
                                 ctx.recordAudit("TOPUP", "Top-up Rp " + amt + " ke " + nama);
-                                CrudDialog.showInfo("Berhasil", "Top-up Rp " + amt + " berhasil untuk " + nama + ".");
+                                CrudDialog.showInfo("Berhasil", "Top-up " + LaporanService.formatRupiah(amt) + " berhasil untuk " + nama + ".");
                                 show();
+                            } catch (IllegalArgumentException ex) {
+                                CrudDialog.showInfo("Validasi", ex.getMessage());
                             } catch (Exception ex) {
                                 CrudDialog.showInfo("Error", "Gagal top-up: " + ex.getMessage());
                             }

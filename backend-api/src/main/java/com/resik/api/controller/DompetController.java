@@ -39,6 +39,9 @@ public class DompetController {
     @PutMapping("/topup/{userId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public ResponseEntity<Map<String, Object>> topup(@PathVariable Long userId, @RequestBody Map<String, Object> req) {
+        if (req == null) {
+            throw new IllegalArgumentException("Payload top-up wajib diisi");
+        }
         BigDecimal jumlah = toBigDecimal(req.get("jumlah"));
         String deskripsi = req.get("deskripsi") != null ? req.get("deskripsi").toString() : null;
         return ResponseEntity.ok(dompetService.topup(userId, jumlah, deskripsi));
@@ -46,6 +49,9 @@ public class DompetController {
 
     @PutMapping("/tarik")
     public ResponseEntity<Map<String, Object>> tarik(Authentication auth, @RequestBody Map<String, Object> req) {
+        if (req == null) {
+            throw new IllegalArgumentException("Payload penarikan saldo wajib diisi");
+        }
         Long userId = (Long) auth.getPrincipal();
         BigDecimal jumlah = toBigDecimal(req.get("jumlah"));
         String rekening = req.get("rekening") != null ? req.get("rekening").toString() : null;
@@ -56,6 +62,12 @@ public class DompetController {
         if (val == null) return null;
         if (val instanceof BigDecimal bd) return bd;
         if (val instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
-        return new BigDecimal(val.toString().trim());
+        String raw = val.toString().trim();
+        if (raw.isEmpty()) return null;
+        try {
+            return new BigDecimal(raw);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Format nominal tidak valid. Gunakan angka yang benar.");
+        }
     }
 }

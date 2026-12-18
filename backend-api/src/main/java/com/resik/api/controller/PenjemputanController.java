@@ -37,8 +37,11 @@ public class PenjemputanController {
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public ResponseEntity<Penjemputan> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        String raw = body.getOrDefault("status", "MENUNGGU").toUpperCase();
-        return ResponseEntity.ok(penjemputanService.updateStatus(id, Penjemputan.PenjemputanStatus.valueOf(raw)));
+        if (body == null || body.get("status") == null || body.get("status").isBlank()) {
+            throw new IllegalArgumentException("Status penjemputan wajib diisi");
+        }
+        String raw = body.get("status").trim().toUpperCase();
+        return ResponseEntity.ok(penjemputanService.updateStatus(id, parseStatus(raw)));
     }
 
     @PostMapping("/{id}/void")
@@ -66,7 +69,18 @@ public class PenjemputanController {
 
     @GetMapping("/status/{status}")
     public List<Penjemputan> getByStatus(@PathVariable String status) {
-        return penjemputanService.getByStatus(Penjemputan.PenjemputanStatus.valueOf(status.toUpperCase()));
+        return penjemputanService.getByStatus(parseStatus(status));
+    }
+
+    private Penjemputan.PenjemputanStatus parseStatus(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Status penjemputan wajib diisi");
+        }
+        try {
+            return Penjemputan.PenjemputanStatus.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Status penjemputan tidak valid: " + raw);
+        }
     }
 
     @PutMapping("/{id}/assign/{petugasId}")

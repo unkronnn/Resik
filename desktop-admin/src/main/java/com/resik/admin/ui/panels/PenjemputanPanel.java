@@ -8,6 +8,7 @@ import com.resik.admin.ui.CrudDialog;
 import com.resik.admin.ui.design.EmptyState;
 import com.resik.admin.ui.design.Theme;
 import com.resik.admin.ui.design.Ui;
+import com.resik.admin.util.FormValidator;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -91,18 +92,23 @@ public final class PenjemputanPanel {
                             new CrudDialog.FormField("catatan", "Catatan", "Jenis sampah dan estimasi")
                     ), null
             ).ifPresent(vals -> {
-                String kat = vals.getOrDefault("kategori", "ORGANIK").trim().toUpperCase();
-                String alamatVal = vals.getOrDefault("alamat", "").trim();
-                if (alamatVal.isEmpty()) {
-                    CrudDialog.showInfo("Validasi", "Alamat penjemputan wajib diisi.");
+                String kat;
+                String alamatVal;
+                LocalDate tgl;
+                BigDecimal estimasi;
+                try {
+                    kat = FormValidator.parseKategoriSampah(vals.get("kategori"));
+                    alamatVal = FormValidator.requireText(vals.get("alamat"), "Alamat penjemputan");
+                    tgl = FormValidator.parseIsoDate(vals.get("tanggal"), "Tanggal penjemputan");
+                    estimasi = FormValidator.parseWeightKg(vals.get("estimasiBerat"), "Estimasi berat");
+                } catch (IllegalArgumentException ex) {
+                    CrudDialog.showInfo("Validasi", ex.getMessage());
                     return;
                 }
-                LocalDate tgl;
-                try { tgl = LocalDate.parse(vals.get("tanggal").trim()); } catch (Exception ex) { tgl = LocalDate.now(); }
-                BigDecimal estimasi;
-                try { estimasi = new BigDecimal(vals.get("estimasiBerat").trim()); } catch (Exception ex) { estimasi = new BigDecimal("1"); }
-                String waktuVal = vals.getOrDefault("waktu", "09:00-11:00");
-                String catatanVal = kat + " - " + estimasi + "kg | " + vals.getOrDefault("catatan", "");
+                String waktuRaw = vals.getOrDefault("waktu", "09:00-11:00").trim();
+                final String waktuVal = waktuRaw.isEmpty() ? "09:00-11:00" : waktuRaw;
+                String catatanTambahan = vals.getOrDefault("catatan", "").trim();
+                String catatanVal = kat + " - " + estimasi + "kg" + (catatanTambahan.isEmpty() ? "" : " | " + catatanTambahan);
 
                 if (AppConfig.DEMO_MODE) {
                     Penjemputan p = new Penjemputan();
@@ -367,7 +373,8 @@ public final class PenjemputanPanel {
         mapHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + Theme.TEXT_SUBTLE + ";");
         Button mapsBtn = Ui.button("Buka di Google Maps", "btn-secondary", e -> {
             try {
-                String query = URLEncoder.encode(p.getAlamat(), StandardCharsets.UTF_8);
+                String alamatQuery = p.getAlamat() != null && !p.getAlamat().isBlank() ? p.getAlamat() : "Bandung";
+                String query = URLEncoder.encode(alamatQuery, StandardCharsets.UTF_8);
                 Desktop.getDesktop().browse(new URI("https://www.google.com/maps/search/?api=1&query=" + query));
             } catch (Exception ex) {
                 CrudDialog.showInfo("Info", "Tidak dapat membuka browser: " + ex.getMessage());
@@ -512,6 +519,11 @@ public final class PenjemputanPanel {
                 CrudDialog.showInfo("Info", "Pilih data penjemputan terlebih dahulu.");
                 return;
             }
+            if (!FormValidator.canTimbangStatus(sel[5])) {
+                CrudDialog.showInfo("Validasi",
+                        "Penjemputan " + sel[0] + " berstatus " + sel[5] + " sehingga tidak dapat ditimbang ulang.");
+                return;
+            }
             String initWeight = "-".equals(sel[4]) ? "" : sel[4].replace(" kg", "").replace(",", ".");
             CrudDialog.showForm("Input Hasil Timbangan — " + sel[0], "Simpan",
                     List.of(
@@ -519,46 +531,62 @@ public final class PenjemputanPanel {
                             new CrudDialog.FormField("foto", "Catatan / Bukti Timbang", "Terverifikasi timbangan digital")
                     ), null
             ).ifPresent(vals -> {
-                String rawWeight = vals.getOrDefault("hasil", "0").replace("kg", "").replace(",", ".").trim();
                 BigDecimal beratVal;
                 try {
-                    beratVal = new BigDecimal(rawWeight);
-                } catch (Exception ex) {
-                    CrudDialog.showInfo("Error", "Masukkan angka berat timbangan yang valid.");
+                    beratVal = FormValidator.parseWeightKg(vals.get("hasil"), "Berat timbangan");
+                } catch (IllegalArgumentException ex) {
+                    CrudDialog.showInfo("Validasi", ex.getMessage());
                     return;
                 }
-                sel[4] = beratVal + " kg";
-                sel[5] = "SELESAI";
-                table.refresh();
-                long pid = 0L;
-                try { pid = Long.parseLong(sel.length > 6 ? sel[6] : sel[0].replace("#", "")); } catch (Exception ignored) { }
-                final long targetPid = pid;
-                for (Penjemputan p : ctx.penjemputanData()) {
-                    if (p.getId() != null && p.getId() == targetPid) {
-                        p.setStatus("SELESAI");
-                        if (!AppConfig.DEMO_MODE) {
-                            new Thread(() -> {
-                                try {
-                                    if (p.getDetailList() != null && !p.getDetailList().isEmpty() && p.getDetailList().get(0).getId() != null) {
-                                        List<Map<String, Object>> details = new ArrayList<>();
-                                        for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
-                                            if (d.getId() != null) details.add(Map.of("detailId", d.getId(), "beratAktual", beratVal));
-                                        }
-                                        if (!details.isEmpty()) ApiService.timbangSampah(Map.of("penjemputanId", p.getId(), "details", details));
-                                        else ApiService.updatePenjemputanStatus(p.getId(), "SELESAI");
-                                    } else {
-                                        ApiService.updatePenjemputanStatus(p.getId(), "SELESAI");
-                                    }
-                                    List<Penjemputan> refreshed = ApiService.getPenjemputan();
-                                    Platform.runLater(() -> ctx.penjemputanData().setAll(refreshed));
-                                } catch (Exception ignored) { }
-                            }, "timbang-sampah").start();
+                Long targetPid = FormValidator.parseOptionalLongId(sel.length > 6 ? sel[6] : sel[0].replace("#", ""));
+                Penjemputan target = null;
+                if (targetPid != null) {
+                    for (Penjemputan p : ctx.penjemputanData()) {
+                        if (p.getId() != null && p.getId().equals(targetPid)) {
+                            target = p;
+                            break;
                         }
-                        break;
                     }
                 }
-                ctx.recordAudit("TIMBANG", "Input hasil timbang " + sel[0] + " = " + sel[4]);
-                CrudDialog.showInfo("Berhasil", "Timbangan tersimpan (" + sel[4] + ") dan saldo masyarakat bertambah.");
+                if (AppConfig.DEMO_MODE || target == null) {
+                    sel[4] = beratVal + " kg";
+                    sel[5] = "SELESAI";
+                    if (target != null) target.setStatus("SELESAI");
+                    table.refresh();
+                    ctx.recordAudit("TIMBANG", "Input hasil timbang " + sel[0] + " = " + sel[4]);
+                    CrudDialog.showInfo("Berhasil", "Timbangan tersimpan (" + sel[4] + ") dan saldo masyarakat bertambah.");
+                    return;
+                }
+
+                final Penjemputan pFinal = target;
+                new Thread(() -> {
+                    try {
+                        List<Map<String, Object>> details = new ArrayList<>();
+                        if (pFinal.getDetailList() != null) {
+                            for (Penjemputan.DetailPenjemputan d : pFinal.getDetailList()) {
+                                if (d != null && d.getId() != null) {
+                                    details.add(Map.of("detailId", d.getId(), "beratAktual", beratVal));
+                                }
+                            }
+                        }
+                        if (details.isEmpty()) {
+                            throw new IllegalStateException("Penjemputan " + sel[0] + " belum memiliki rincian sampah untuk ditimbang.");
+                        }
+                        ApiService.timbangSampah(Map.of("penjemputanId", pFinal.getId(), "details", details));
+                        List<Penjemputan> refreshed = ApiService.getPenjemputan();
+                        Platform.runLater(() -> {
+                            sel[4] = beratVal + " kg";
+                            sel[5] = "SELESAI";
+                            ctx.penjemputanData().setAll(refreshed);
+                            ctx.syncBadges();
+                            table.refresh();
+                            ctx.recordAudit("TIMBANG", "Input hasil timbang " + sel[0] + " = " + sel[4]);
+                            CrudDialog.showInfo("Berhasil", "Timbangan tersimpan (" + sel[4] + ") dan saldo masyarakat bertambah.");
+                        });
+                    } catch (Exception ex) {
+                        Platform.runLater(() -> CrudDialog.showInfo("Error", "Gagal menyimpan timbangan: " + ex.getMessage()));
+                    }
+                }, "timbang-sampah").start();
             });
         }));
         bar.getChildren().add(Ui.button("Upload Foto Bukti", "btn-secondary", e -> ctx.pilihFileGambar("Upload Foto Bukti Timbangan")));

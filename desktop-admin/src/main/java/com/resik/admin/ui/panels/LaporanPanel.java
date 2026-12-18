@@ -126,7 +126,8 @@ public final class LaporanPanel {
 
         TableView<Penjemputan> table = ctx.styledTable();
         TableColumn<Penjemputan, String> tc1 = new TableColumn<>("ID");
-        tc1.setCellValueFactory(d -> new SimpleStringProperty(String.format("#%03d", d.getValue().getId())));
+        tc1.setCellValueFactory(d -> new SimpleStringProperty(
+                String.format("#%03d", d.getValue() != null && d.getValue().getId() != null ? d.getValue().getId() : 0L)));
         Ui.monoColumn(tc1, true);
         tc1.setMaxWidth(82);
         TableColumn<Penjemputan, String> tcTgl = new TableColumn<>("Tanggal");
@@ -200,10 +201,14 @@ public final class LaporanPanel {
         });
 
         Button btnFilter = Ui.button("Filter", "btn-primary", e -> {
-            LocalDate mulai = txtTglMulai.getValue();
-            LocalDate akhir = txtTglAkhir.getValue();
+            String mulaiText = txtTglMulai.getEditor().getText();
+            String akhirText = txtTglAkhir.getEditor().getText();
             try {
-                laporanService.validasiPeriode(mulai, akhir);
+                LocalDate[] range = laporanService.validasiPeriode(mulaiText, akhirText);
+                LocalDate mulai = range[0];
+                LocalDate akhir = range[1];
+                txtTglMulai.setValue(mulai);
+                txtTglAkhir.setValue(akhir);
                 laporanTglMulai = mulai;
                 laporanTglAkhir = akhir;
                 laporanFilterAktif = true;
@@ -338,8 +343,9 @@ public final class LaporanPanel {
 
     private boolean matchesBank(Penjemputan p) {
         if ("Semua Bank Sampah".equals(laporanBank)) return true;
+        if (p == null || p.getId() == null) return false;
         String[] banks = {"Resik Pusat", "Resik Selatan", "Resik Timur", "Resik Barat"};
-        int idx = (int) ((p.getId() - 1) % banks.length);
+        int idx = Math.floorMod(p.getId() - 1, banks.length);
         return laporanBank.equals(banks[idx]);
     }
 
@@ -375,12 +381,9 @@ public final class LaporanPanel {
                 }
             }
             if (!matched) {
-                String catatan = p.getCatatan() != null ? p.getCatatan().toUpperCase() : "";
-                for (String kat : kategoriCount.keySet()) {
-                    if (catatan.contains(kat)) {
-                        kategoriCount.put(kat, kategoriCount.get(kat) + 1);
-                        break;
-                    }
+                String resolved = TransaksiDAO.resolveKategoriFromCatatan(p.getCatatan());
+                if (resolved != null && kategoriCount.containsKey(resolved)) {
+                    kategoriCount.put(resolved, kategoriCount.get(resolved) + 1);
                 }
             }
         }

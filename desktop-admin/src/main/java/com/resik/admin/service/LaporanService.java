@@ -85,6 +85,13 @@ public class LaporanService {
             validasiPeriode(tglMulai, tglAkhir);
         }
 
+        TransaksiDAO.RingkasanPeriode safeRingkasan = ringkasan != null
+                ? ringkasan
+                : new TransaksiDAO().getRingkasanPeriode(data);
+        BigDecimal safeTotalPay = safeRingkasan.totalPembayaran() != null
+                ? safeRingkasan.totalPembayaran()
+                : BigDecimal.ZERO;
+
         String periodeLabel = formatPeriode(tglMulai, tglAkhir);
         try (FileOutputStream fos = new FileOutputStream(targetFile);
              PrintWriter pw = new PrintWriter(new OutputStreamWriter(fos, StandardCharsets.UTF_8))) {
@@ -102,6 +109,7 @@ public class LaporanService {
 
             if (data != null) {
                 for (Penjemputan p : data) {
+                    if (p == null) continue;
                     String tgl = p.getTanggalJemput() != null ? p.getTanggalJemput().toString() : "-";
                     String id = String.format("#%03d", p.getId() != null ? p.getId() : 0L);
                     String nama = (p.getUser() != null && p.getUser().getNama() != null && !p.getUser().getNama().isBlank())
@@ -128,11 +136,11 @@ public class LaporanService {
 
             pw.println();
             pw.println("RINGKASAN PERIODE");
-            pw.println("Total Transaksi," + ringkasan.totalTransaksi());
-            pw.println("Setoran Selesai," + ringkasan.totalSelesai());
-            pw.println("Total Pembayaran (Rp)," + ringkasan.totalPembayaran().toPlainString());
-            pw.println("Total Sampah Terkumpul (kg)," + String.format(Locale.US, "%.2f", ringkasan.totalKg()));
-            pw.println("Estimasi Reduksi CO2 (kg)," + String.format(Locale.US, "%.2f", ringkasan.estimasiCo2Kg()));
+            pw.println("Total Transaksi," + safeRingkasan.totalTransaksi());
+            pw.println("Setoran Selesai," + safeRingkasan.totalSelesai());
+            pw.println("Total Pembayaran (Rp)," + safeTotalPay.toPlainString());
+            pw.println("Total Sampah Terkumpul (kg)," + String.format(Locale.US, "%.2f", safeRingkasan.totalKg()));
+            pw.println("Estimasi Reduksi CO2 (kg)," + String.format(Locale.US, "%.2f", safeRingkasan.estimasiCo2Kg()));
         }
     }
 
@@ -153,6 +161,9 @@ public class LaporanService {
             validasiPeriode(tglMulai, tglAkhir);
         }
 
+        TransaksiDAO.RingkasanPeriode safeRingkasan = ringkasan != null
+                ? ringkasan
+                : new TransaksiDAO().getRingkasanPeriode(data);
         String periodeLabel = formatPeriode(tglMulai, tglAkhir);
         String bankLabel = bankFilter != null ? bankFilter : "Semua Bank Sampah";
 
@@ -186,10 +197,10 @@ public class LaporanService {
             PdfPTable kpiTable = new PdfPTable(4);
             kpiTable.setWidthPercentage(100);
             kpiTable.setSpacingAfter(14f);
-            addKpiCell(kpiTable, "TOTAL / SELESAI", ringkasan.totalTransaksi() + " / " + ringkasan.totalSelesai(), kpiLabelFont, kpiValFont);
-            addKpiCell(kpiTable, "TOTAL PEMBAYARAN", formatRupiah(ringkasan.totalPembayaran()), kpiLabelFont, kpiValFont);
-            addKpiCell(kpiTable, "TOTAL SAMPAH", String.format(Locale.US, "%.1f kg", ringkasan.totalKg()), kpiLabelFont, kpiValFont);
-            addKpiCell(kpiTable, "REDUKSI CO2", String.format(Locale.US, "%.1f kg", ringkasan.estimasiCo2Kg()), kpiLabelFont, kpiValFont);
+            addKpiCell(kpiTable, "TOTAL / SELESAI", safeRingkasan.totalTransaksi() + " / " + safeRingkasan.totalSelesai(), kpiLabelFont, kpiValFont);
+            addKpiCell(kpiTable, "TOTAL PEMBAYARAN", formatRupiah(safeRingkasan.totalPembayaran()), kpiLabelFont, kpiValFont);
+            addKpiCell(kpiTable, "TOTAL SAMPAH", String.format(Locale.US, "%.1f kg", safeRingkasan.totalKg()), kpiLabelFont, kpiValFont);
+            addKpiCell(kpiTable, "REDUKSI CO2", String.format(Locale.US, "%.1f kg", safeRingkasan.estimasiCo2Kg()), kpiLabelFont, kpiValFont);
             doc.add(kpiTable);
 
             Paragraph tblHeading = new Paragraph("Rincian Transaksi Periode", sectionFont);
@@ -213,16 +224,12 @@ public class LaporanService {
                 table.addCell(cell);
             }
 
-            if (data == null || data.isEmpty()) {
-                PdfPCell emptyCell = new PdfPCell(new Phrase("Tidak ada data transaksi pada periode ini.", subFont));
-                emptyCell.setColspan(7);
-                emptyCell.setHorizontalAlignment(Element.ALIGN_CENTER);
-                emptyCell.setPadding(12f);
-                emptyCell.setBorderColor(new Color(220, 224, 230));
-                table.addCell(emptyCell);
-            } else {
+            boolean hasValidRow = false;
+            if (data != null) {
                 int idx = 0;
                 for (Penjemputan p : data) {
+                    if (p == null) continue;
+                    hasValidRow = true;
                     Color rowBg = (idx++ % 2 == 0) ? Color.WHITE : new Color(246, 248, 250);
                     String idStr = String.format("#%03d", p.getId() != null ? p.getId() : 0L);
                     String tglStr = p.getTanggalJemput() != null ? p.getTanggalJemput().toString() : "-";
@@ -244,6 +251,14 @@ public class LaporanService {
                     addDataCell(table, String.format(Locale.US, "%.1f kg", kg), tdFont, rowBg, Element.ALIGN_RIGHT);
                     addDataCell(table, formatRupiah(total), tdBoldFont, rowBg, Element.ALIGN_RIGHT);
                 }
+            }
+            if (!hasValidRow) {
+                PdfPCell emptyCell = new PdfPCell(new Phrase("Tidak ada data transaksi pada periode ini.", subFont));
+                emptyCell.setColspan(7);
+                emptyCell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                emptyCell.setPadding(12f);
+                emptyCell.setBorderColor(new Color(220, 224, 230));
+                table.addCell(emptyCell);
             }
             doc.add(table);
 
@@ -272,7 +287,7 @@ public class LaporanService {
         double total = 0.0;
         if (p != null && p.getDetailList() != null) {
             for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
-                if (d.getBeratAktual() != null) total += d.getBeratAktual().doubleValue();
+                if (d != null && d.getBeratAktual() != null) total += d.getBeratAktual().doubleValue();
             }
         }
         return total;

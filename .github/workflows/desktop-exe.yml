@@ -3,6 +3,7 @@ name: Build Desktop EXE
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - "desktop-admin/**"
       - ".github/workflows/desktop-exe.yml"
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   build-windows-exe:
-    name: Build Resik Admin (Windows)
+    name: Build Resik Admin (Windows Standalone Installer)
     runs-on: windows-latest
     defaults:
       run:
@@ -28,20 +29,56 @@ jobs:
           java-version: "17"
           cache: maven
 
-      - name: Build desktop JAR (skip tests)
-        run: mvn -B -ntp -DskipTests package
+      - name: Run unit tests & build Fat JAR
+        run: mvn -B -ntp clean package
 
-      - name: Build Windows EXE via launch4j
-        run: mvn -B -ntp -DskipTests -Pexe package
+      - name: Build slim JRE 17 runtime with jlink
+        shell: pwsh
+        run: |
+          jlink `
+            --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.scripting,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.jsobject,jdk.localedata,jdk.unsupported `
+            --strip-debug --no-man-pages --no-header-files --compress=2 `
+            --output target/runtime
 
-      - name: Upload JAR artifact
+      - name: Package Windows app-image with jpackage
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path target/jpackage-input | Out-Null
+          Copy-Item target/resik-desktop-1.0.0.jar target/jpackage-input/resik-desktop-1.0.0.jar
+          jpackage `
+            --type app-image `
+            --name ResikAdmin `
+            --app-version 3.8.5 `
+            --icon src/main/resources/resik-icon.ico `
+            --input target/jpackage-input `
+            --main-jar resik-desktop-1.0.0.jar `
+            --main-class com.resik.admin.Launcher `
+            --runtime-image target/runtime `
+            --dest target/app-image
+
+      - name: Build standalone Windows Setup EXE via NSIS
+        shell: pwsh
+        run: |
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
+          if (-not $makensis) {
+            if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") {
+              $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+            } else {
+              choco install nsis -y --no-progress
+              $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+            }
+          }
+          & $makensis packaging/resik-installer.nsi
+          Get-Item target/Resik-Admin-Setup-v3.8.5.exe | Format-List Name,Length
+
+      - name: Upload Fat JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: resik-desktop-jar
           path: desktop-admin/target/resik-desktop-1.0.0.jar
 
-      - name: Upload EXE artifact
+      - name: Upload standalone Windows Installer EXE
         uses: actions/upload-artifact@v4
         with:
           name: resik-admin-setup-exe
-          path: desktop-admin/target/Resik-Admin-Setup.exe
+          path: desktop-admin/target/Resik-Admin-Setup-v3.8.5.exe

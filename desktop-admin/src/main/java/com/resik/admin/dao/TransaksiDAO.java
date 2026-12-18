@@ -65,10 +65,24 @@ public class TransaksiDAO {
     }
 
     /**
+     * Resolves a waste category label from free-text notes without substring collision
+     * (checks ANORGANIK before ORGANIK because "ANORGANIK" contains "ORGANIK").
+     */
+    public static String resolveKategoriFromCatatan(String catatan) {
+        if (catatan == null || catatan.isBlank()) return null;
+        String upper = catatan.toUpperCase();
+        if (upper.contains("ANORGANIK")) return "ANORGANIK";
+        if (upper.contains("ORGANIK")) return "ORGANIK";
+        if (upper.contains("B3")) return "B3";
+        if (upper.contains("RESIDU")) return "RESIDU";
+        return null;
+    }
+
+    /**
      * Computes aggregate metrics for the selected period directly from the filtered dataset.
      */
     public RingkasanPeriode getRingkasanPeriode(List<Penjemputan> filtered) {
-        int totalTransaksi = filtered == null ? 0 : filtered.size();
+        int totalTransaksi = 0;
         int totalSelesai = 0;
         BigDecimal totalPembayaran = BigDecimal.ZERO;
         double totalKg = 0.0;
@@ -81,6 +95,8 @@ public class TransaksiDAO {
 
         if (filtered != null) {
             for (Penjemputan p : filtered) {
+                if (p == null) continue;
+                totalTransaksi++;
                 if ("SELESAI".equalsIgnoreCase(p.getStatus())) {
                     totalSelesai++;
                     if (p.getTransaksi() != null && p.getTransaksi().getTotalHarga() != null) {
@@ -88,7 +104,7 @@ public class TransaksiDAO {
                     }
                     if (p.getDetailList() != null) {
                         for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
-                            if (d.getBeratAktual() != null) {
+                            if (d != null && d.getBeratAktual() != null) {
                                 totalKg += d.getBeratAktual().doubleValue();
                             }
                         }
@@ -98,8 +114,8 @@ public class TransaksiDAO {
                 boolean matched = false;
                 if (p.getDetailList() != null) {
                     for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
-                        if (d.getSampah() != null && d.getSampah().getKategori() != null) {
-                            String kat = d.getSampah().getKategori().toUpperCase();
+                        if (d != null && d.getSampah() != null && d.getSampah().getKategori() != null) {
+                            String kat = d.getSampah().getKategori().trim().toUpperCase();
                             if (kategoriCount.containsKey(kat)) {
                                 kategoriCount.put(kat, kategoriCount.get(kat) + 1);
                                 matched = true;
@@ -108,12 +124,9 @@ public class TransaksiDAO {
                     }
                 }
                 if (!matched) {
-                    String catatan = p.getCatatan() != null ? p.getCatatan().toUpperCase() : "";
-                    for (String kat : kategoriCount.keySet()) {
-                        if (catatan.contains(kat)) {
-                            kategoriCount.put(kat, kategoriCount.get(kat) + 1);
-                            break;
-                        }
+                    String resolved = resolveKategoriFromCatatan(p.getCatatan());
+                    if (resolved != null) {
+                        kategoriCount.put(resolved, kategoriCount.get(resolved) + 1);
                     }
                 }
             }

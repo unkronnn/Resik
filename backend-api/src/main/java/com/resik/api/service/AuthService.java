@@ -8,8 +8,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.regex.Pattern;
+
 @Service
 public class AuthService {
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -23,12 +27,31 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
-        if (userRepository.existsByEmail(req.email())) {
+        if (req == null) {
+            throw new IllegalArgumentException("Data registrasi wajib diisi");
+        }
+        if (req.nama() == null || req.nama().isBlank()) {
+            throw new IllegalArgumentException("Nama wajib diisi");
+        }
+        if (req.email() == null || req.email().isBlank()) {
+            throw new IllegalArgumentException("Email wajib diisi");
+        }
+        String email = req.email().trim();
+        if (!EMAIL_PATTERN.matcher(email).matches()) {
+            throw new IllegalArgumentException("Format email tidak valid");
+        }
+        if (req.password() == null || req.password().isBlank()) {
+            throw new IllegalArgumentException("Password wajib diisi");
+        }
+        if (req.password().length() < 6) {
+            throw new IllegalArgumentException("Password minimal 6 karakter");
+        }
+        if (userRepository.existsByEmail(email)) {
             throw new RuntimeException("Email sudah terdaftar");
         }
 
         User user;
-        String role = req.role() != null ? req.role().toUpperCase() : "MASYARAKAT";
+        String role = req.role() != null && !req.role().isBlank() ? req.role().trim().toUpperCase() : "MASYARAKAT";
 
         switch (role) {
             case "PETUGAS", "BANK_SAMPAH" -> user = new Petugas();
@@ -36,8 +59,8 @@ public class AuthService {
             default -> user = new Masyarakat();
         }
 
-        user.setNama(req.nama());
-        user.setEmail(req.email());
+        user.setNama(req.nama().trim());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(req.password()));
         user.setAlamat(req.alamat());
         user.setNoTelp(req.noTelp());
@@ -49,7 +72,17 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest req) {
-        User user = userRepository.findByEmail(req.email())
+        if (req == null) {
+            throw new IllegalArgumentException("Data login wajib diisi");
+        }
+        if (req.email() == null || req.email().isBlank()) {
+            throw new IllegalArgumentException("Email wajib diisi");
+        }
+        if (req.password() == null || req.password().isBlank()) {
+            throw new IllegalArgumentException("Password wajib diisi");
+        }
+        String email = req.email().trim();
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Email tidak ditemukan"));
 
         if (!passwordEncoder.matches(req.password(), user.getPassword())) {

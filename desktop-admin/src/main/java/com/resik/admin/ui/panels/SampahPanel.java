@@ -9,6 +9,7 @@ import com.resik.admin.ui.CrudDialog;
 import com.resik.admin.ui.design.EmptyState;
 import com.resik.admin.ui.design.Theme;
 import com.resik.admin.ui.design.Ui;
+import com.resik.admin.util.FormValidator;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -74,15 +75,22 @@ public final class SampahPanel {
                     ), null
             ).ifPresent(vals -> {
                 try {
+                    String namaVal = FormValidator.requireText(vals.get("nama"), "Nama sampah");
+                    String katVal = FormValidator.parseKategoriSampah(vals.get("kategori"));
+                    BigDecimal hargaVal = FormValidator.parseNonNegativeDecimal(vals.get("harga"), "Harga per kg");
+                    String deskripsiVal = vals.getOrDefault("deskripsi", "").trim();
+
                     Sampah s = new Sampah();
-                    s.setNama(vals.get("nama"));
-                    s.setKategori(vals.get("kategori"));
-                    s.setHargaPerKg(new BigDecimal(vals.get("harga")));
-                    s.setDeskripsi(vals.get("deskripsi"));
+                    s.setNama(namaVal);
+                    s.setKategori(katVal);
+                    s.setHargaPerKg(hargaVal);
+                    s.setDeskripsi(deskripsiVal);
                     s.setIsActive(true);
                     if (!AppConfig.DEMO_MODE) ApiService.createSampah(s);
                     show();
                     CrudDialog.showInfo("Berhasil", "Jenis sampah ditambahkan ke server VPS.");
+                } catch (IllegalArgumentException ex) {
+                    CrudDialog.showInfo("Validasi", ex.getMessage());
                 } catch (Exception ex) {
                     CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
                 }
@@ -180,13 +188,28 @@ public final class SampahPanel {
                 ), init
         ).ifPresent(vals -> {
             try {
-                sel.setNama(vals.get("nama"));
-                sel.setKategori(vals.get("kategori"));
-                sel.setHargaPerKg(new BigDecimal(vals.get("harga")));
-                sel.setDeskripsi(vals.get("deskripsi"));
-                if (!AppConfig.DEMO_MODE) ApiService.updateSampah(sel.getId(), sel);
+                String namaVal = FormValidator.requireText(vals.get("nama"), "Nama sampah");
+                String katVal = FormValidator.parseKategoriSampah(vals.get("kategori"));
+                BigDecimal hargaVal = FormValidator.parseNonNegativeDecimal(vals.get("harga"), "Harga per kg");
+                String deskripsiVal = vals.getOrDefault("deskripsi", "").trim();
+
+                Sampah payload = new Sampah();
+                payload.setId(sel.getId());
+                payload.setNama(namaVal);
+                payload.setKategori(katVal);
+                payload.setHargaPerKg(hargaVal);
+                payload.setDeskripsi(deskripsiVal);
+                payload.setIsActive(sel.getIsActive() != null ? sel.getIsActive() : true);
+
+                if (!AppConfig.DEMO_MODE) ApiService.updateSampah(sel.getId(), payload);
+                sel.setNama(namaVal);
+                sel.setKategori(katVal);
+                sel.setHargaPerKg(hargaVal);
+                sel.setDeskripsi(deskripsiVal);
                 show();
                 CrudDialog.showInfo("Berhasil", "Data sampah diupdate di server VPS.");
+            } catch (IllegalArgumentException ex) {
+                CrudDialog.showInfo("Validasi", ex.getMessage());
             } catch (Exception ex) {
                 CrudDialog.showInfo("Error", "Gagal update: " + ex.getMessage());
             }

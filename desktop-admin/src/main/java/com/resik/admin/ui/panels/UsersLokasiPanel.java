@@ -6,6 +6,7 @@ import com.resik.admin.service.DummyData;
 import com.resik.admin.ui.CrudDialog;
 import com.resik.admin.ui.design.Theme;
 import com.resik.admin.ui.design.Ui;
+import com.resik.admin.util.FormValidator;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -64,12 +65,19 @@ public final class UsersLokasiPanel {
                             new CrudDialog.FormField("alamat", "Alamat", "Alamat lengkap")
                     ), null
             ).ifPresent(vals -> {
-                String namaVal = vals.getOrDefault("nama", "").trim();
-                String emailVal = vals.getOrDefault("email", "").trim();
-                String passVal = vals.getOrDefault("password", "").trim();
-                String roleVal = vals.getOrDefault("role", "MASYARAKAT").trim().toUpperCase();
-                if (namaVal.isEmpty() || emailVal.isEmpty() || (passVal.isEmpty() && !AppConfig.DEMO_MODE)) {
-                    CrudDialog.showInfo("Validasi", "Nama, email, dan password wajib diisi.");
+                String namaVal;
+                String emailVal;
+                String passVal;
+                String roleVal;
+                try {
+                    namaVal = FormValidator.requireText(vals.get("nama"), "Nama lengkap");
+                    emailVal = FormValidator.validateEmail(vals.get("email"));
+                    passVal = AppConfig.DEMO_MODE
+                            ? vals.getOrDefault("password", "").trim()
+                            : FormValidator.validatePassword(vals.get("password"), 6);
+                    roleVal = FormValidator.parseUserRole(vals.get("role"));
+                } catch (IllegalArgumentException ex) {
+                    CrudDialog.showInfo("Validasi", ex.getMessage());
                     return;
                 }
                 if (AppConfig.DEMO_MODE) {
@@ -202,9 +210,14 @@ public final class UsersLokasiPanel {
                             ), null
                     ).ifPresent(vals -> {
                         try {
-                            ApiService.createLokasi(vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"));
+                            String namaLokasi = FormValidator.requireText(vals.get("nama"), "Nama lokasi");
+                            String alamatLokasi = FormValidator.requireText(vals.get("alamat"), "Alamat lokasi");
+                            ApiService.createLokasi(namaLokasi, alamatLokasi,
+                                    vals.getOrDefault("jam", "").trim(), vals.getOrDefault("telepon", "").trim());
                             showLokasi();
                             CrudDialog.showInfo("Berhasil", "Lokasi ditambahkan ke VPS.");
+                        } catch (IllegalArgumentException ex) {
+                            CrudDialog.showInfo("Validasi", ex.getMessage());
                         } catch (Exception ex) {
                             CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
                         }
@@ -229,18 +242,29 @@ public final class UsersLokasiPanel {
                                     new CrudDialog.FormField("telepon", "Telepon", "")
                             ), init
                     ).ifPresent(vals -> {
-                        Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
+                        String namaLokasi;
+                        String alamatLokasi;
+                        try {
+                            namaLokasi = FormValidator.requireText(vals.get("nama"), "Nama lokasi");
+                            alamatLokasi = FormValidator.requireText(vals.get("alamat"), "Alamat lokasi");
+                        } catch (IllegalArgumentException ex) {
+                            CrudDialog.showInfo("Validasi", ex.getMessage());
+                            return;
+                        }
+                        String jamLokasi = vals.getOrDefault("jam", "").trim();
+                        String telpLokasi = vals.getOrDefault("telepon", "").trim();
+                        Long lokasiId = sel.length > 4 ? FormValidator.parseOptionalLongId(sel[4]) : null;
                         if (lokasiId != null && !AppConfig.DEMO_MODE) {
                             try {
-                                ApiService.updateLokasi(lokasiId, vals.get("nama"), vals.get("alamat"), vals.get("jam"), vals.get("telepon"), true);
+                                ApiService.updateLokasi(lokasiId, namaLokasi, alamatLokasi, jamLokasi, telpLokasi, true);
                                 showLokasi();
                                 CrudDialog.showInfo("Berhasil", "Lokasi diperbarui di VPS.");
                             } catch (Exception ex) {
                                 CrudDialog.showInfo("Error", "Gagal update lokasi: " + ex.getMessage());
                             }
                         } else {
-                            sel[0] = vals.get("nama"); sel[1] = vals.get("alamat");
-                            sel[2] = vals.get("jam"); sel[3] = vals.get("telepon");
+                            sel[0] = namaLokasi; sel[1] = alamatLokasi;
+                            sel[2] = jamLokasi; sel[3] = telpLokasi;
                             table.refresh();
                             CrudDialog.showInfo("Berhasil", "Lokasi diperbarui.");
                         }
@@ -250,7 +274,7 @@ public final class UsersLokasiPanel {
                     String[] sel = table.getSelectionModel().getSelectedItem();
                     if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
                     if (!CrudDialog.showDeleteConfirm(sel[0])) return;
-                    Long lokasiId = sel.length > 4 && sel[4] != null && !sel[4].isEmpty() ? Long.parseLong(sel[4]) : null;
+                    Long lokasiId = sel.length > 4 ? FormValidator.parseOptionalLongId(sel[4]) : null;
                     if (lokasiId != null && !AppConfig.DEMO_MODE) {
                         try {
                             ApiService.deleteLokasi(lokasiId);
@@ -334,14 +358,27 @@ public final class UsersLokasiPanel {
 
         FlowPane actionBar = Ui.toolbar(
                 Ui.button("Simpan Perubahan", "btn-primary", e -> {
-                    AppConfig.userName = namaField.getText().trim();
-                    AppConfig.userEmail = emailField.getText().trim();
+                    String namaVal;
+                    String emailVal;
+                    try {
+                        namaVal = FormValidator.requireText(namaField.getText(), "Nama");
+                        emailVal = FormValidator.validateEmail(emailField.getText());
+                    } catch (IllegalArgumentException ex) {
+                        CrudDialog.showInfo("Validasi", ex.getMessage());
+                        return;
+                    }
+                    AppConfig.userName = namaVal;
+                    AppConfig.userEmail = emailVal;
                     ctx.sidebar().setProfile(AppConfig.userName, AppConfig.userRole, AppConfig.userId);
                     if (!AppConfig.DEMO_MODE) {
-                        String alamatVal = alamatArea.getText().trim();
-                        String telpVal = telpField.getText().trim();
+                        String alamatVal = alamatArea.getText() != null ? alamatArea.getText().trim() : "";
+                        String telpVal = telpField.getText() != null ? telpField.getText().trim() : "";
                         new Thread(() -> {
-                            try { ApiService.updateProfil(AppConfig.userName, alamatVal, telpVal); } catch (Exception ignored) { }
+                            try {
+                                ApiService.updateProfil(AppConfig.userName, alamatVal, telpVal);
+                            } catch (Exception ex) {
+                                Platform.runLater(() -> CrudDialog.showInfo("Error", "Gagal sinkron profil ke VPS: " + ex.getMessage()));
+                            }
                         }, "update-profil").start();
                     }
                     ctx.recordAudit("PROFIL", "Update profil akun " + AppConfig.userName);
