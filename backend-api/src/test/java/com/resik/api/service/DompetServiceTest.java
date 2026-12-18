@@ -77,6 +77,55 @@ class DompetServiceTest {
     void tarikSaldo_ditolakJikaJumlahNegatifAtauNol() {
         assertThrows(IllegalArgumentException.class, () -> service.tarik(7L, new BigDecimal("-5000"), "BCA"));
         assertThrows(IllegalArgumentException.class, () -> service.tarik(7L, BigDecimal.ZERO, "BCA"));
+        assertThrows(IllegalArgumentException.class, () -> service.tarik(7L, null, "BCA"));
         verifyNoInteractions(userRepo, dompetRepo, dompetTrxRepo);
+    }
+
+    @Test
+    void tarikSaldo_batasTepatSeluruhSaldoMenjadiNol() {
+        Masyarakat warga = new Masyarakat();
+        warga.setId(8L);
+        warga.setNama("Dedi");
+        warga.setSaldoDompet(new BigDecimal("15000"));
+
+        DompetDigital dompet = new DompetDigital();
+        dompet.setId(2L);
+        dompet.setUser(warga);
+        dompet.setSaldo(new BigDecimal("15000"));
+
+        when(userRepo.findByIdForUpdate(8L)).thenReturn(Optional.of(warga));
+        when(dompetRepo.findByUserIdForUpdate(8L)).thenReturn(Optional.of(dompet));
+
+        Map<String, Object> res = service.tarik(8L, new BigDecimal("15000"), "Mandiri");
+
+        assertEquals("BERHASIL", res.get("status"));
+        assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) res.get("saldoBaru")));
+        assertEquals(0, BigDecimal.ZERO.compareTo(warga.getSaldoDompet()));
+        verify(dompetTrxRepo).save(any(DompetTransaksi.class));
+    }
+
+    @Test
+    void topupSaldo_berhasilDanMenolakJumlahTidakPositif() {
+        assertThrows(IllegalArgumentException.class, () -> service.topup(9L, BigDecimal.ZERO, "Test"));
+        assertThrows(IllegalArgumentException.class, () -> service.topup(9L, new BigDecimal("-1000"), "Test"));
+        assertThrows(IllegalArgumentException.class, () -> service.topup(9L, null, "Test"));
+
+        Masyarakat warga = new Masyarakat();
+        warga.setId(9L);
+        warga.setNama("Lina");
+        warga.setSaldoDompet(new BigDecimal("5000"));
+
+        DompetDigital dompet = new DompetDigital();
+        dompet.setId(3L);
+        dompet.setUser(warga);
+        dompet.setSaldo(new BigDecimal("5000"));
+
+        when(userRepo.findByIdForUpdate(9L)).thenReturn(Optional.of(warga));
+        when(dompetRepo.findByUserIdForUpdate(9L)).thenReturn(Optional.of(dompet));
+
+        Map<String, Object> res = service.topup(9L, new BigDecimal("25000"), "Bonus");
+        assertEquals("BERHASIL", res.get("status"));
+        assertEquals(0, new BigDecimal("30000").compareTo((BigDecimal) res.get("saldoBaru")));
+        verify(dompetTrxRepo).save(any(DompetTransaksi.class));
     }
 }
