@@ -7,7 +7,7 @@
 **Platform digital pengelolaan sampah yang menghubungkan masyarakat dengan bank sampah secara transparan dan real-time**
 
 [![Release](https://img.shields.io/github/v/release/unkronnn/Resik?style=for-the-badge&label=Latest%20Release&color=006FEE)](https://github.com/unkronnn/Resik/releases/latest)
-[![Tests](https://img.shields.io/badge/JUnit%205-50%2F50%20Passed-16A34A?style=for-the-badge)](#-pengujian-otomatis--integritas-transaksi)
+[![Tests](https://img.shields.io/badge/JUnit%205-55%2F55%20Passed-16A34A?style=for-the-badge)](#-pengujian-otomatis--integritas-transaksi)
 [![License](https://img.shields.io/badge/License-MIT-18181B?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android-2563EB?style=for-the-badge)](#-download-rilis-terbaru-v384)
 [![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.2.5-6DB33F?style=for-the-badge)](#-tech-stack)
@@ -182,9 +182,9 @@ Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admi
 
 ### Pengujian Otomatis & Integritas Transaksi
 - Seluruh mutasi saldo dan poin reward pada `PenjemputanService.java` dan `DompetService.java` (dipanggil oleh `DompetController.java`) dibungkus `@Transactional` dengan penguncian baris basis data (`findByIdForUpdate`) dan pencegahan *double-credit*.
-- Suite unit & integrasi **JUnit 5** lulus **50/50** (40 di `backend-api` + 10 di `desktop-admin`):
+- Suite unit & integrasi **JUnit 5** lulus **55/55** (40 di `backend-api` + 15 di `desktop-admin`):
   - `backend-api`: `PenjemputanServiceTest` (12), `SampahServiceTest` (6), `ResikControllerBlackBoxTest` (6), `DompetServiceTest` (5), `AuthServiceTest` (4), `LaporanServiceTest` (4), `GlobalExceptionHandlerTest` (3)
-  - `desktop-admin`: `LaporanServiceTest` (4), `TransaksiDAOTest` (3), `FormValidatorTest` (3)
+  - `desktop-admin`: `LaporanServiceTest` (4), `TransaksiDAOTest` (3), `FormValidatorTest` (3), `AuthServiceTest` (3), `PasswordUtilTest` (2)
 
 ---
 
@@ -215,6 +215,7 @@ Resik/
 │   ├── presentasi/               # Slide presentasi PBO (PDF)
 │   ├── previews/                 # Interactive web preview (Desktop & Android)
 │   ├── screenshots/              # 14 screenshot aktual antarmuka Desktop v3.8.4
+│   ├── screenshots-pengujian/    # 10 bukti screenshot Sebelum & Sesudah perbaikan (RBAC & Bug Fix)
 │   └── screenshots-pertemuan/    # Dokumentasi praktikum Pertemuan 9–12
 ├── scripts/deploy.sh             # Script deployment otomatis ke VPS
 ├── Dockerfile & docker-compose.yml
@@ -226,7 +227,7 @@ Resik/
 
 ## Dokumentasi & Laporan PDF
 
-- [**Laporan Pengujian Singkat — Risk-Based Testing & Perbaikan Bug (5 Hal. PDF)**](docs/laporan/Laporan-Pengujian-Resik-PBO.pdf) | [**Versi Tabel Markdown**](docs/laporan/Laporan-Pengujian-Resik-PBO.md)
+- [**Laporan Pengujian, Auth/RBAC & Perbaikan Bug (6 Hal. PDF)**](docs/laporan/Laporan-Pengujian-Resik-PBO.pdf) | [**Versi Tabel Markdown**](docs/laporan/Laporan-Pengujian-Resik-PBO.md)
 - [**Laporan Tindak Lanjut Evaluasi Bimbingan & Rilis v3.8.4 (8 Hal. PDF)**](docs/laporan/Laporan-Evaluasi-Bimbingan-v3.8.4-Resik-PBO.pdf)
 - [**Laporan Praktikum Pertemuan 12 — Ekspor CSV/PDF & Analitik (6 Hal. PDF)**](docs/laporan/Laporan-Praktikum-Pertemuan-12-Resik-PBO.pdf)
 - [**Laporan Utama Proyek Resik PBO (PDF)**](docs/laporan/Laporan-Resik-PBO.pdf)
@@ -252,6 +253,8 @@ Resik/
 | Role | Email | Password |
 | :--- | :--- | :--- |
 | **Admin** | `admin2@resik.id` | `admin123` |
+| **Admin (Default V4)** | `admin@resik.id` | `admin123` |
+| **Petugas / Kasir** | `petugas@resik.id` | `petugas123` |
 | **Masyarakat** | `test@resik.id` | `test123` |
 
 ---
@@ -261,13 +264,14 @@ Resik/
 ### Backend API & Unit Test (JUnit 5)
 ```bash
 cd backend-api
-./mvnw test                        # Menjalankan 10/10 unit test JUnit 5
+./mvnw test                        # Menjalankan 40/40 unit test JUnit 5
 ./mvnw clean package -DskipTests   # Output: target/resik-api-1.0.0.jar
 ```
 
 ### Desktop Admin (Fat JAR & Windows Installer EXE)
 ```bash
 cd desktop-admin
+mvn test                           # Menjalankan 15/15 unit test JUnit 5 (Auth, RBAC, DAO, Laporan, Validator)
 mvn clean package -DskipTests      # Output: target/resik-desktop-1.0.0.jar
 # Packaging Windows EXE (jpackage + NSIS):
 # Lihat instruksi header pada desktop-admin/packaging/resik-installer.nsi

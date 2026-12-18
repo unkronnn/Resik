@@ -93,7 +93,17 @@ public final class DompetPanel {
                             "poin loyalitas terkumpul", "#F59E0B")
             ), contentArea.widthProperty()));
 
-            card.getChildren().add(Ui.cardHeader("Buku Saldo Masyarakat", "Proporsi saldo relatif terhadap saldo tertinggi & aksi top-up cepat"));
+            HBox cardHead = new HBox(10);
+            cardHead.setAlignment(Pos.CENTER_LEFT);
+            VBox headText = Ui.cardHeader("Buku Saldo Masyarakat", ctx.isAdmin()
+                    ? "Proporsi saldo relatif terhadap saldo tertinggi & aksi top-up cepat"
+                    : "Mode Monitoring Petugas · aksi Top-up saldo dikunci khusus ADMIN");
+            HBox.setHgrow(headText, Priority.ALWAYS);
+            cardHead.getChildren().add(headText);
+            if (!ctx.isAdmin()) {
+                cardHead.getChildren().add(ctx.roleRestrictedBadge("Top-up Khusus Admin"));
+            }
+            card.getChildren().add(cardHead);
             if (dompetList.isEmpty()) {
                 list.getChildren().add(new EmptyState("Belum ada data dompet", "Data saldo masyarakat dari server VPS akan muncul di sini."));
             } else {
@@ -140,6 +150,7 @@ public final class DompetPanel {
                             }
                         });
                     });
+                    ctx.restrictToAdmin(topupBtn, "Top-up saldo dompet nasabah hanya diizinkan untuk peran ADMIN.");
                     row.getChildren().addAll(Ui.avatar(nama, 34), info, sd, pi, topupBtn);
                     list.getChildren().add(row);
                 }

@@ -1,7 +1,8 @@
 package com.resik.admin.ui;
 
 import com.resik.admin.config.AppConfig;
-import com.resik.admin.service.ApiService;
+import com.resik.admin.model.Pengguna;
+import com.resik.admin.service.AuthService;
 import com.resik.admin.ui.design.AppTitleBar;
 import com.resik.admin.ui.design.GlassCanvas;
 import com.resik.admin.ui.design.Icon;
@@ -51,6 +52,7 @@ public class LoginView {
     private final ComboBox<String> roleCombo;
     private final Button loginBtn;
     private final Label loginBtnLabel;
+    private final AuthService authService = new AuthService();
     private boolean passwordVisible = false;
 
     public LoginView() {
@@ -392,13 +394,11 @@ public class LoginView {
         }
 
         if (AppConfig.DEMO_MODE) {
-            AppConfig.authToken = "demo-token";
-            AppConfig.userId = 1L;
-            AppConfig.userRole = roleCombo.getValue() == null ? "ADMIN" : roleCombo.getValue();
-            AppConfig.userName = "BANK_SAMPAH".equals(AppConfig.userRole)
+            String demoRole = roleCombo.getValue() == null ? "ADMIN" : roleCombo.getValue();
+            String demoName = "BANK_SAMPAH".equals(demoRole)
                     ? "Bank Sampah Resik Pusat"
                     : (trimmedEmail.contains("@") ? trimmedEmail.split("@")[0] : "Administrator");
-            AppConfig.userEmail = trimmedEmail;
+            AuthService.setSession(new Pengguna(1L, demoName, trimmedEmail, null, demoRole, "demo-token"));
             openDashboard();
             return;
         }
@@ -412,24 +412,15 @@ public class LoginView {
         setLoading(true);
         Thread loginThread = new Thread(() -> {
             try {
-                Map<String, Object> result = ApiService.login(trimmedEmail, password);
-                String role = String.valueOf(result.getOrDefault("role", "MASYARAKAT")).toUpperCase();
-                if ("MASYARAKAT".equals(role)) {
-                    Platform.runLater(() -> {
-                        setLoading(false);
-                        showError("Akun Masyarakat tidak memiliki akses ke aplikasi Desktop. Gunakan aplikasi Mobile.");
-                    });
-                    return;
-                }
+                authService.login(trimmedEmail, password);
                 Platform.runLater(() -> {
-                    AppConfig.authToken = (String) result.get("token");
-                    Object uidObj = result.get("userId");
-                    AppConfig.userId = uidObj instanceof Number ? ((Number) uidObj).longValue() : null;
-                    AppConfig.userRole = role;
-                    AppConfig.userName = (String) result.get("nama");
-                    AppConfig.userEmail = trimmedEmail;
                     setLoading(false);
                     openDashboard();
+                });
+            } catch (SecurityException secEx) {
+                Platform.runLater(() -> {
+                    setLoading(false);
+                    showError(secEx.getMessage());
                 });
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : "";
@@ -446,7 +437,7 @@ public class LoginView {
                     } else if (msg.contains("Koneksi gagal") || msg.contains("Server tidak")) {
                         showError("Koneksi gagal. Pastikan server dapat dijangkau (" + AppConfig.API_BASE_URL + ").");
                     } else {
-                        showError("Login gagal: " + msg);
+                        showError(msg.isBlank() ? "Login gagal." : msg);
                     }
                 });
             }

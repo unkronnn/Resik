@@ -252,7 +252,7 @@ public final class PenjemputanPanel {
             }
             showDetail(sel);
         }));
-        actionBar.getChildren().add(Ui.button("Void / Batalkan", "btn-danger-ghost", e -> {
+        Button voidBtn = Ui.button("Void / Batalkan", "btn-danger-ghost", e -> {
             Penjemputan sel = table.getSelectionModel().getSelectedItem();
             if (sel == null) {
                 CrudDialog.showInfo("Info", "Pilih penjemputan yang akan di-void terlebih dahulu");
@@ -284,7 +284,12 @@ public final class PenjemputanPanel {
                             CrudDialog.showInfo("Error", "Gagal void transaksi: " + ex.getMessage()));
                 }
             }, "void-penjemputan").start();
-        }));
+        });
+        ctx.restrictToAdmin(voidBtn, "Void / pembatalan transaksi saldo hanya diizinkan untuk peran ADMIN.");
+        actionBar.getChildren().add(voidBtn);
+        if (!ctx.isAdmin()) {
+            actionBar.getChildren().add(ctx.roleRestrictedBadge("Void Khusus Admin"));
+        }
 
         HBox statusSeg = new HBox(2);
         statusSeg.setAlignment(Pos.CENTER_LEFT);

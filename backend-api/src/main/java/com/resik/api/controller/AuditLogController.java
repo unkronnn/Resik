@@ -17,7 +17,7 @@ public class AuditLogController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<AuditLog> getRecent() {
         return auditLogService.getRecent();
     }

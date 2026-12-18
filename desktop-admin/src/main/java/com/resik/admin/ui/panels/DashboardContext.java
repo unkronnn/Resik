@@ -2,20 +2,26 @@ package com.resik.admin.ui.panels;
 
 import com.resik.admin.config.AppConfig;
 import com.resik.admin.model.Penjemputan;
+import com.resik.admin.service.AuthService;
 import com.resik.admin.service.LaporanService;
 import com.resik.admin.ui.CrudDialog;
 import com.resik.admin.ui.design.AppTitleBar;
+import com.resik.admin.ui.design.Icon;
 import com.resik.admin.ui.design.PageHeader;
 import com.resik.admin.ui.design.Sidebar;
+import com.resik.admin.ui.design.Theme;
 import com.resik.admin.ui.design.Ui;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 
 import java.io.File;
@@ -98,6 +104,26 @@ public final class DashboardContext {
     public void logout() { onLogout.run(); }
     public void navigateTo(String sectionId) { onNavigate.accept(sectionId); }
     public void showPenjemputanDetail(Penjemputan p) { onShowPenjemputanDetail.accept(p); }
+
+    public boolean isAdmin() { return AuthService.isAdmin(); }
+    public boolean isPetugas() { return AuthService.isPetugas(); }
+
+    /**
+     * Disables an admin-only action button for non-admin roles (PETUGAS / BANK_SAMPAH)
+     * with a clear lock icon indicator and explanatory tooltip.
+     */
+    public void restrictToAdmin(Button button, String reason) {
+        if (button == null || isAdmin()) return;
+        button.setDisable(true);
+        button.setOpacity(0.48);
+        button.setGraphic(Icon.LOCK.node(12, Color.web("#A1A1AA")));
+        button.setGraphicTextGap(6);
+        Tooltip.install(button, new Tooltip("Khusus Admin: " + reason));
+    }
+
+    public Label roleRestrictedBadge(String text) {
+        return Ui.badge(text, Theme.WARNING, Theme.WARNING_SOFT, Theme.WARNING_BORDER);
+    }
 
     public void recordAudit(String aksi, String detail) {
         String admin = AppConfig.userName != null ? AppConfig.userName : "Administrator";

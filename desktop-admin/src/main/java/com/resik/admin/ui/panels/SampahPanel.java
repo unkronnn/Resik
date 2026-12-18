@@ -96,9 +96,12 @@ public final class SampahPanel {
                 }
             });
         });
+        ctx.restrictToAdmin(addBtn, "Tambah jenis sampah hanya untuk peran ADMIN.");
 
         contentArea.getChildren().add(Ui.pageHeaderRow(
-                ctx.pageHeader("Data Sampah", "Kelola jenis sampah, kategori, dan tarif pembelian per kilogram."),
+                ctx.pageHeader("Data Sampah", ctx.isAdmin()
+                        ? "Kelola jenis sampah, kategori, dan tarif pembelian per kilogram."
+                        : "Mode Petugas (Read-Only): lihat katalog tarif sampah · perubahan khusus ADMIN."),
                 Ui.button("Refresh", "btn-secondary", e -> show()),
                 addBtn));
 
@@ -118,32 +121,33 @@ public final class SampahPanel {
             catSeg.getChildren().add(b);
         }
 
-        FlowPane rowActions = Ui.toolbar(
-                catSeg,
-                Ui.button("Edit", "btn-secondary", e -> {
-                    Sampah sel = table.getSelectionModel().getSelectedItem();
-                    if (sel == null) {
-                        CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
-                        return;
-                    }
-                    editSampah(sel);
-                }),
-                Ui.button("Hapus", "btn-danger-ghost", e -> {
-                    Sampah sel = table.getSelectionModel().getSelectedItem();
-                    if (sel == null) {
-                        CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
-                        return;
-                    }
-                    if (!CrudDialog.showDeleteConfirm(sel.getNama())) return;
-                    try {
-                        if (!AppConfig.DEMO_MODE) ApiService.deleteSampah(sel.getId());
-                        show();
-                        CrudDialog.showInfo("Berhasil", "Sampah dihapus dari server VPS.");
-                    } catch (Exception ex) {
-                        CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
-                    }
-                })
-        );
+        Button editBtn = Ui.button("Edit", "btn-secondary", e -> {
+            Sampah sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
+                return;
+            }
+            editSampah(sel);
+        });
+        Button deleteBtn = Ui.button("Hapus", "btn-danger-ghost", e -> {
+            Sampah sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                CrudDialog.showInfo("Info", "Pilih data sampah terlebih dahulu");
+                return;
+            }
+            if (!CrudDialog.showDeleteConfirm(sel.getNama())) return;
+            try {
+                if (!AppConfig.DEMO_MODE) ApiService.deleteSampah(sel.getId());
+                show();
+                CrudDialog.showInfo("Berhasil", "Sampah dihapus dari server VPS.");
+            } catch (Exception ex) {
+                CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
+            }
+        });
+        ctx.restrictToAdmin(editBtn, "Ubah tarif sampah hanya untuk peran ADMIN.");
+        ctx.restrictToAdmin(deleteBtn, "Hapus jenis sampah hanya untuk peran ADMIN.");
+
+        FlowPane rowActions = Ui.toolbar(catSeg, editBtn, deleteBtn);
 
         TableColumn<Sampah, String> c1 = new TableColumn<>("Nama Sampah");
         c1.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getNama()));
@@ -160,15 +164,20 @@ public final class SampahPanel {
         table.setRowFactory(tv -> {
             TableRow<Sampah> row = new TableRow<>();
             row.setOnMouseClicked(ev -> {
-                if (ev.getClickCount() == 2 && !row.isEmpty()) editSampah(row.getItem());
+                if (ev.getClickCount() == 2 && !row.isEmpty()) {
+                    if (ctx.isAdmin()) editSampah(row.getItem());
+                    else CrudDialog.showInfo("Akses Dibatasi", "Pengubahan tarif sampah hanya diizinkan untuk peran ADMIN.");
+                }
             });
             return row;
         });
 
         contentArea.getChildren().add(Ui.tableCard(
                 "Katalog Jenis Sampah",
-                filtered.size() + " item ditampilkan · klik ganda baris untuk mengedit",
-                Ui.badge(all.size() + " Jenis", Theme.neutral()),
+                ctx.isAdmin()
+                        ? filtered.size() + " item ditampilkan · klik ganda baris untuk mengedit"
+                        : filtered.size() + " item ditampilkan · mode lihat saja (tombol ubah/hapus khusus ADMIN)",
+                ctx.isAdmin() ? Ui.badge(all.size() + " Jenis", Theme.neutral()) : ctx.roleRestrictedBadge("Mode Petugas · Read-Only"),
                 rowActions,
                 table));
     }
@@ -244,10 +253,13 @@ public final class SampahPanel {
             }
         }
 
+        Button uploadArtikelBtn = Ui.button("+ Upload Artikel", "btn-primary", e -> showArticleForm(null));
+        ctx.restrictToAdmin(uploadArtikelBtn, "Unggah artikel edukasi hanya untuk peran ADMIN.");
+
         contentArea.getChildren().add(Ui.pageHeaderRow(
                 ctx.pageHeader("Edukasi Sampah", "Artikel dan panduan pemilahan sampah tersinkronisasi dengan database."),
                 Ui.button("Muat Ulang", "btn-secondary", e -> { articlesLoaded = false; articles.clear(); showEdukasi(); }),
-                Ui.button("+ Upload Artikel", "btn-primary", e -> showArticleForm(null))));
+                uploadArtikelBtn));
 
         HBox filterSeg = new HBox(2);
         filterSeg.setAlignment(Pos.CENTER_LEFT);
@@ -282,17 +294,19 @@ public final class SampahPanel {
             excerpt.setWrapText(true);
             excerpt.setStyle("-fx-font-size: 13px; -fx-text-fill: " + Theme.TEXT_MUTED + ";");
 
-            HBox actions = new HBox(8,
-                    Ui.button("Edit", "btn-secondary", ev -> showArticleForm(a)),
-                    Ui.button("Hapus", "btn-danger-ghost", ev -> {
-                        if (!AppConfig.DEMO_MODE && a.id != null) {
-                            new Thread(() -> {
-                                try { ApiService.deleteEdukasi(a.id); } catch (Exception ignored) { }
-                            }, "delete-edukasi").start();
-                        }
-                        articles.remove(a);
-                        showEdukasi();
-                    }));
+            Button editArtBtn = Ui.button("Edit", "btn-secondary", ev -> showArticleForm(a));
+            Button delArtBtn = Ui.button("Hapus", "btn-danger-ghost", ev -> {
+                if (!AppConfig.DEMO_MODE && a.id != null) {
+                    new Thread(() -> {
+                        try { ApiService.deleteEdukasi(a.id); } catch (Exception ignored) { }
+                    }, "delete-edukasi").start();
+                }
+                articles.remove(a);
+                showEdukasi();
+            });
+            ctx.restrictToAdmin(editArtBtn, "Ubah artikel edukasi hanya untuk peran ADMIN.");
+            ctx.restrictToAdmin(delArtBtn, "Hapus artikel edukasi hanya untuk peran ADMIN.");
+            HBox actions = new HBox(8, editArtBtn, delArtBtn);
 
             card.getChildren().addAll(head, excerpt, actions);
             list.getChildren().add(card);

@@ -45,7 +45,7 @@ public class PenjemputanController {
     }
 
     @PostMapping("/{id}/void")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Penjemputan> voidTransaksi(@PathVariable Long id, Authentication auth) {
         String actor = auth != null && auth.getCredentials() != null ? auth.getCredentials().toString() : "Admin";
         return ResponseEntity.ok(penjemputanService.batalkanTransaksi(id, actor));

@@ -1,221 +1,114 @@
-# Laporan Pengujian Singkat — Risk-Based Testing & Perbaikan Bug
+# Laporan Pengujian Singkat, Perbaikan Bug & Implementasi Auth/RBAC
 
 **Universitas Harapan Bangsa** — Program Studi S1 Informatika · Fakultas Sains dan Teknologi · Pemrograman Berorientasi Objek (PBO)
 
 | Identitas Proyek | Keterangan | Tim Pengembang (S1 Informatika) | NIM |
 | :--- | :--- | :--- | :--- |
-| **Nama Aplikasi** | Resik — Bank Sampah Digital | **Syukron Maulana** *(Ketua)* | `250111032` |
+| **Nama Aplikasi** | Resik — Bank Sampah Digital (`v3.8.5`) | **Syukron Maulana** *(Ketua)* | `250111032` |
 | **Repositori** | `https://github.com/unkronnn/Resik` | **Muhamad Dafa N. Al Mubarok** | `250111018` |
 | **Dosen Pengampu 1** | Rian Ardianto, S.Kom., M.Kom. | **Riri Syafala Ghofaro Jamal** | `250111027` |
 | **Dosen Pengampu 2** | Makmur Setianama, S.Kom., M.Kom. | **Zain Ghathfaan Kiesa** | `250111035` |
-| **Tanggal Pengujian** | 18 Desember 2026 | **Hasil Suite JUnit 5** | **50 / 50 Lulus** *(40 Backend + 10 Desktop)* |
+| **Tanggal Penyusunan** | 18 Desember 2026 | **Hasil Suite JUnit 5** | **55 / 55 Lulus** *(40 Backend + 15 Desktop)* |
 
 ---
 
-## 1. Pemetaan Pendekatan Risk-Based Testing ke Proyek Resik
+## 1. Pemetaan Target Praktikum (Auth/RBAC & Risk-Based Testing)
 
-| Pendekatan | Target Praktikum (Slide) | Penerapan Aktual di Proyek **Resik** | Status |
-| :--- | :--- | :--- | :--- |
-| **Black-Box Testing** | Minimal **10–12 skenario** pada seluruh fitur utama via GUI (CRUD, Transaksi, Void, Laporan CSV/PDF) mencakup *Happy Path*, *Negative Case*, dan *Boundary Value*. | **15 skenario Black-Box** pada seluruh modul utama (`LoginView`, `SampahPanel`, `PenjemputanPanel`, `DompetPanel`, `LaporanPanel`, `UsersLokasiPanel`) serta endpoint REST API (`ResikControllerBlackBoxTest`). | **TERPENUHI (15/15)** |
-| **White-Box Testing** | Minimal **3–5 metode uji** (JUnit 5) di logika bisnis paling berisiko, fokus pada *Branch*, *Loop*, dan *Exception/Rollback*. | **50 metode uji JUnit 5** tersebar di 10 kelas uji pada `backend-api` (`PenjemputanServiceTest`, `DompetServiceTest`, `SampahServiceTest`, `AuthServiceTest`, `LaporanServiceTest`, `GlobalExceptionHandlerTest`, `ResikControllerBlackBoxTest`) dan `desktop-admin` (`TransaksiDAOTest`, `LaporanServiceTest`, `FormValidatorTest`). | **TERPENUHI (50/50)** |
-| **Bukti Perbaikan Bug** | Minimal **2 bug** yang ditemukan selama pengujian beserta bukti *sebelum* dan *sesudah* diperbaiki. | **5 bug nyata** ditemukan melalui reproduksi pengujian empiris (*15 kegagalan tes awal sebelum perbaikan*), diperbaiki secara menyeluruh, dan diverifikasi ulang hingga **50/50 lulus**. | **TERPENUHI (5 Bug)** |
-| **Verifikasi Bebas Crash** | Aplikasi **bebas dari crash (*unhandled exception*)** saat pengguna memasukkan data kosong atau format yang salah. | Seluruh form Desktop dilindungi `FormValidator` + validasi `LaporanService`; seluruh endpoint REST dilindungi `GlobalExceptionHandler` untuk JSON rusak, tipe parameter salah, input kosong, dan pelanggaran FK. **0 unhandled exception / 0 HTTP 500 crash.** | **TERPENUHI (0 Crash)** |
-
----
-
-## 2. Hasil Pengujian Black-Box Testing (15 Skenario)
-
-Pengujian mencakup *Happy Path*, *Negative Case*, dan *Boundary Value* pada seluruh fitur utama **CRUD**, **Transaksi & Penimbangan**, **Dompet**, **Void**, dan **Laporan CSV/PDF**.
-
-| ID | Modul / Fitur | Tipe Kasus | Skenario & Data Uji | Hasil yang Diharapkan | Hasil Aktual (Pasca Perbaikan) | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **BB-01** | Autentikasi / Login (`LoginView` & `AuthService`) | *Happy Path* | Login dengan email & password admin valid (`admin2@resik.id` / `admin123`). | Token JWT diterbitkan, role `ADMIN` terverifikasi, masuk ke `DashboardView`. | Login berhasil, token JWT diterima, dashboard terbuka normal (`AuthServiceTest`). | **LULUS** |
-| **BB-02** | Autentikasi / Login (`LoginView` & `AuthService`) | *Negative Case* | Login dengan email kosong `""`, password kosong `""`, atau password salah `"salah"`. | Aplikasi menolak dengan pesan validasi jelas tanpa crash (`IllegalArgumentException` / HTTP 401). | Banner error tampil rapi di GUI; backend mengembalikan 400/401 JSON tanpa exception tak tertangani. | **LULUS** |
-| **BB-03** | CRUD Data Sampah (`SampahPanel` & `SampahService`) | *Happy Path* | Tambah jenis sampah baru (`Botol PET Bening`, `ANORGANIK`, `Rp 3.500`), lalu ubah harga menjadi `Rp 2.000` dan hapus item valid. | Data tersimpan, kategori dinormalisasi uppercase, audit log tercatat, dan tabel diperbarui. | Operasi Create, Update, Delete berjalan mulus dengan catatan audit (`SampahServiceTest`). | **LULUS** |
-| **BB-04** | CRUD Data Sampah (`SampahPanel` & `SampahService`) | *Negative Case* | Input nama kosong `"   "`, kategori tidak valid `"LAINNYA_INVALID"`, atau harga teks `"dua ribu"`. | Ditolak sebelum mengirim ke server; dialog validasi muncul dan baris tabel tidak rusak. | `FormValidator` & `SampahService` menolak dengan pesan validasi spesifik; tidak ada `NumberFormatException(null)` atau mutasi tabel korup. | **LULUS** |
-| **BB-05** | CRUD Data Sampah (`SampahPanel` & `SampahService`) | *Boundary Value* | Uji batas tarif: `hargaPerKg = 0` (batas bawah valid untuk residu) vs `hargaPerKg = -1` (di bawah batas). | `hargaPerKg = 0` diterima; `hargaPerKg = -1` ditolak dengan pesan tarif tidak boleh negatif. | Nilai `0` tersimpan valid; nilai `-1` ditolak dengan `IllegalArgumentException` (`SampahServiceTest`, `FormValidatorTest`). | **LULUS** |
-| **BB-06** | CRUD Penjemputan (`PenjemputanPanel` & `PenjemputanService`) | *Happy Path* | Buat permintaan penjemputan valid (`ORGANIK`, `5 kg`, `Jl. Merdeka 1`, `2026-12-18`) lalu tugaskan petugas. | Penjemputan berstatus `MENUNGGU` dengan QR Code unik, lalu berubah menjadi `DIJADWALKAN`. | Penjemputan tersimpan dengan QR `RESIK-*` dan penugasan petugas berjalan normal. | **LULUS** |
-| **BB-07** | CRUD Penjemputan (`PenjemputanPanel` & `PenjemputanService`) | *Negative Case* | Buat penjemputan dengan alamat kosong `"   "`, format tanggal `"18-12-2026"` / `"2026-99-99"`, atau estimasi berat `"-2.5"`. | Seluruh input cacat ditolak dengan pesan validasi yang jelas (tidak diam-diam diganti nilai default). | `PenjemputanPanel` dan `PenjemputanService` menolak alamat kosong, tanggal salah, dan berat negatif. | **LULUS** |
-| **BB-08** | Transaksi & Penimbangan (`PenjemputanPanel.showTimbangan` & `PenjemputanService`) | *Happy Path* | Input timbangan aktual `4.0 kg` Plastik Botol (`Rp 2.500/kg`) pada penjemputan status `DIPROSES`. | Transaksi `BERHASIL` senilai `Rp 10.000`, status `SELESAI`, saldo +`Rp 10.000`, poin +`10`, ledger `KREDIT` tercatat. | Seluruh mutasi transaksi, saldo, poin, ledger, dan notifikasi sinkron 100% (`PenjemputanServiceTest`). | **LULUS** |
-| **BB-09** | Transaksi & Penimbangan (`PenjemputanPanel` & `PenjemputanService`) | *Boundary Value* | Uji batas berat: `0.0 kg` & `-3.5 kg` vs batas minimum valid `0.1 kg`; serta uji timbang ulang pada status `SELESAI` & daftar detail kosong. | Berat `<= 0`, detail kosong, dan penimbangan ulang ditolak (anti *double-credit*); berat `0.1 kg` diterima (`Rp 300`). | `0.0`, `-3.5`, detail kosong, dan status `SELESAI` ditolak; `0.1 kg` terhitung tepat `Rp 300` (`PenjemputanServiceTest`, `FormValidatorTest`). | **LULUS** |
-| **BB-10** | Dompet Digital: Top-up & Tarik Saldo (`DompetPanel` & `DompetService`) | *Boundary Value & Negative Case* | Tarik tepat seluruh saldo (`saldo = Rp 15.000`, `tarik = Rp 15.000`); tarik melebihi saldo (`Rp 25.000` dari `Rp 10.000`); top-up `0`, `-50000`, atau `"lima puluh ribu"`. | Tarik penuh sukses hingga saldo `Rp 0`; tarik berlebih ditolak `409 Conflict`; top-up `<= 0` atau teks ditolak `400 Bad Request`. | Seluruh batas & kasus negatif tertangani tepat (`DompetServiceTest`, `ResikControllerBlackBoxTest`, `FormValidatorTest`). | **LULUS** |
-| **BB-11** | Void / Pembatalan Transaksi (`PenjemputanPanel` & `PenjemputanService`) | *Happy Path* | Void penjemputan `SELESAI` bernilai `Rp 12.000` saat saldo warga `Rp 20.000` dan poin `25`. | Status menjadi `DIBATALKAN`, transaksi `GAGAL`, saldo turun ke `Rp 8.000`, poin ke `13`, ledger `REVERSAL` & audit `VOID` tercatat. | Reversal saldo, poin, status, notifikasi, dan audit log berjalan atomik (`PenjemputanServiceTest`). | **LULUS** |
-| **BB-12** | Void / Pembatalan Transaksi (`PenjemputanService.batalkanTransaksi`) | *Negative Case & Boundary Value* | Void dua kali (*double-void*) pada status `DIBATALKAN`, dan void transaksi `Rp 12.000` saat saldo warga tersisa `Rp 5.000`. | Keduanya ditolak `IllegalStateException` (HTTP 409) sehingga saldo tidak menjadi minus dan status tidak berubah. | Ditolak bersih, saldo tetap `Rp 5.000`, status tetap `SELESAI` (`PenjemputanServiceTest`, `ResikControllerBlackBoxTest`). | **LULUS** |
-| **BB-13** | Laporan Periode & Filter Tanggal (`LaporanPanel` & `TransaksiDAO`) | *Happy Path & Boundary Value* | Filter rentang valid `2026-10-19 s.d. 2026-10-22` serta batas 1 hari `2026-10-20 s.d. 2026-10-20` pada data campuran `ANORGANIK`, `ORGANIK`, `B3`. | Penyaringan inklusif akurat, terurut terbaru dulu, dan kategori `ANORGANIK` tidak salah masuk `ORGANIK`. | Filter rentang dan batas 1 hari akurat; `ANORGANIK=1`, `ORGANIK=1`, `B3=1` (`TransaksiDAOTest`). | **LULUS** |
-| **BB-14** | Laporan Periode & Ekspor CSV/PDF (`LaporanPanel` & `LaporanService`) | *Negative Case* | Ketik tanggal kosong `""`, format salah `"31-10-2026"`, atau rentang terbalik `2026-10-25 s.d. 2026-10-20`; uji ekspor CSV/PDF pada periode kosong. | Input tanggal cacat/terbalik ditolak dengan dialog validasi; ekspor data kosong menghasilkan CSV UTF-8 BOM & PDF A4 valid tanpa crash. | Validasi tanggal menolak seluruh format salah; CSV (`0xEF 0xBB 0xBF`) & PDF (`%PDF-`) terbentuk utuh (`LaporanServiceTest`). | **LULUS** |
-| **BB-15** | Manajemen User & Lokasi (`UsersLokasiPanel`, `AuthService`, `LokasiController`) | *Negative Case* | Tambah user dengan email `"bukan-email"` atau password `"123"` (< 6 karakter); tambah/edit lokasi dengan nama atau alamat kosong. | Ditolak dengan pesan validasi di GUI & backend sebelum penyimpanan ke database. | Validasi email, panjang password, dan field wajib lokasi menolak input cacat tanpa crash (`AuthServiceTest`, `FormValidatorTest`). | **LULUS** |
+| Modul Target (Slide) | Target Praktikum | Implementasi Aktual pada Proyek **Resik (`v3.8.5`)** | Status |
+| :--- | :--- | :--- | :---: |
+| **Tabel Pengguna & Akun Bawaan Ter-Hash** | Tabel pengguna + akun default ter-hash (`admin` & `kasir`) | Tabel `users` PostgreSQL + migrasi Flyway `V4__default_hashed_accounts.sql` menyemai akun `ADMIN` (`admin@resik.id`) & `PETUGAS` (`petugas@resik.id`) ber-hash **BCrypt**, ditambah akun seed PBKDF2 di `PenggunaDAO`. | **TERPENUHI** |
+| **Utilitas, Model, DAO & Service Auth** | `util/PasswordUtil.java`, `model/Pengguna.java`, `dao/PenggunaDAO.java`, `service/AuthService.java` | Seluruh 4 kelas dibangun bersih di `desktop-admin` (`com.resik.admin.util/model/dao/service`) dengan PBKDF2-HMAC-SHA256 + constant-time verify & sinkronisasi JWT backend. | **TERPENUHI** |
+| **Gerbang Login & Pembatasan Tombol Peran** | `FormLogin` + pembatasan tombol di `FormKasir` berdasarkan peran | `LoginView.java` terhubung ke `AuthService.login(...)`; `DashboardView.java` & seluruh panel (`SampahPanel`, `PenjemputanPanel`, `DompetPanel`, `UsersLokasiPanel`) mengunci tombol khusus `ADMIN` saat login sebagai `PETUGAS`, diperkuat `@PreAuthorize("hasRole('ADMIN')")` di REST API. | **TERPENUHI** |
+| **Black-Box Testing** | Minimal **10–12 skenario** (*Happy Path*, *Negative Case*, *Boundary Value*) untuk CRUD, Transaksi, Void, CSV/PDF | **15 skenario Black-Box** teruji penuh (`BB-01` s.d. `BB-15`) mencakup autentikasi, RBAC, CRUD, penimbangan, dompet, void, serta laporan CSV/PDF. | **TERPENUHI (15/15)** |
+| **White-Box Testing (JUnit 5)** | Minimal **3–5 metode uji** fokus *Branch*, *Loop*, *Exception/Rollback* | **55 metode uji JUnit 5** tersebar di 12 kelas uji (`40` backend + `15` desktop). | **TERPENUHI (55/55)** |
+| **Bukti Perbaikan Bug & Anti-Crash** | Minimal **2 bug** (tampilkan *sebelum* & *sesudah*) + verifikasi **bebas crash** | **5 bug nyata + perbaikan RBAC tombol** lengkap dengan **10 screenshot asli JavaFX (Sebelum vs Sesudah)**, log kegagalan empiris, serta **0 unhandled exception / 0 HTTP 500**. | **TERPENUHI (0 Crash)** |
 
 ---
 
-## 3. Pengujian White-Box Testing (JUnit 5 — Branch, Loop & Exception/Rollback)
+## 2. Arsitektur Autentikasi, Password Hashing & Matriks Pembatasan Tombol (RBAC)
 
-Fokus pengujian diarahkan pada kelas layanan logika bisnis paling berisiko (ekuivalen `KasirService.java` pada studi kasus Bank Sampah Digital Resik), mencakup percabangan (*Branch*), perulangan (*Loop*), serta penanganan pengecualian dan rollback transaksional (*Exception/Rollback*).
-
-| Kelas Uji (JUnit 5) | Target Kelas Produksi | Fokus Risiko (White-Box) | Jumlah Uji | Hasil |
-| :--- | :--- | :--- | :---: | :---: |
-| `PenjemputanServiceTest` | `com.resik.api.service.PenjemputanService` | **Loop** multi-item penimbangan (`3 DetailPenjemputan`), **Exception/Rollback** saat item ke-2 dalam loop bernilai `0`, **Branch** validasi detail kosong/null, guard kepemilikan `detailId` lintas penjemputan, pencegahan *double-credit*, bypass status `SELESAI`, validasi `createPenjemputan`, dan *reversal/rollback* pada `batalkanTransaksi`. | 12 | **12/12 LULUS** |
-| `DompetServiceTest` | `com.resik.api.service.DompetService` | **Branch & Boundary** tarik saldo (normal, saldo tepat habis `0`, saldo kurang `IllegalStateException`), nominal null/nol/negatif (`IllegalArgumentException`), dan top-up saldo dengan pencatatan ledger. | 5 | **5/5 LULUS** |
-| `SampahServiceTest` | `com.resik.api.service.SampahService` | **Branch** CRUD katalog sampah, normalisasi kategori, penolakan payload `null`, kategori tidak sah, harga negatif, batas harga `0`, serta validasi eksistensi ID saat `delete()`. | 6 | **6/6 LULUS** |
-| `AuthServiceTest` | `com.resik.api.service.AuthService` | **Branch** registrasi & login: payload `null`, field kosong, regex email, batas minimum password 6 karakter, dan verifikasi `BCrypt`. | 4 | **4/4 LULUS** |
-| `LaporanServiceTest` *(Backend)* | `com.resik.api.service.LaporanService` | **Branch & Loop** agregasi SQL periode `BETWEEN`, unwrap hasil agregat, validasi rentang terbalik, serta penolakan satu tanggal kosong. | 4 | **4/4 LULUS** |
-| `GlobalExceptionHandlerTest` | `com.resik.api.config.GlobalExceptionHandler` | **Exception** pemetaan `HttpMessageNotReadableException`, `MethodArgumentTypeMismatchException`, `MissingServletRequestParameterException`, `DataIntegrityViolationException`, dan fallback `Exception`. | 3 | **3/3 LULUS** |
-| `ResikControllerBlackBoxTest` | Seluruh REST Controller + `GlobalExceptionHandler` | **HTTP Integration (MockMvc)** payload JSON rusak, angka teks, tanggal salah, enum status ilegal, ID non-numerik, dan konflik void (`400`/`409` JSON terstruktur, **0 HTTP 500**). | 6 | **6/6 LULUS** |
-| `TransaksiDAOTest` *(Desktop)* | `com.resik.admin.dao.TransaksiDAO` | **Loop & Branch** klasifikasi catatan `ANORGANIK` vs `ORGANIK`, ketahanan terhadap elemen `null`, filter batas 1 hari inklusif, dan pengurutan terbaru dulu. | 3 | **3/3 LULUS** |
-| `LaporanServiceTest` *(Desktop)* | `com.resik.admin.service.LaporanService` | **Branch & Exception** validasi periode string ISO, ekspor CSV UTF-8 BOM, ekspor PDF OpenPDF 1.3.30, serta null-safety saat `ringkasan == null` atau list mengandung `null`. | 4 | **4/4 LULUS** |
-| `FormValidatorTest` *(Desktop)* | `com.resik.admin.util.FormValidator` | **Branch & Boundary** parsing berat (`kg`, koma desimal, `0`, negatif, teks), angka non-negatif/positif, kategori, tanggal ISO, email, dan guard status timbang. | 3 | **3/3 LULUS** |
-| **TOTAL SUITE PENGUJIAN** | **`backend-api` + `desktop-admin`** | **Branch + Loop + Boundary + Exception/Rollback + Anti-Crash** | **50** | **50/50 LULUS** |
+| Modul / Fitur | Tombol / Aksi | Peran `ADMIN` | Peran `PETUGAS` (Kasir/Operator) | Penegakan Backend |
+| :--- | :--- | :---: | :---: | :--- |
+| **Data Sampah (`SampahPanel`)** | `+ Tambah Sampah`, `Edit`, `Hapus`, klik-ganda ubah tarif | **AKTIF** | **TERKUNCI** *(Read-Only + ikon gembok)* | `@PreAuthorize("hasRole('ADMIN')")` |
+| **Edukasi Sampah (`SampahPanel`)** | `+ Upload Artikel`, `Edit`, `Hapus` | **AKTIF** | **TERKUNCI** | `@PreAuthorize("hasRole('ADMIN')")` |
+| **Penjemputan (`PenjemputanPanel`)** | `+ Tambah`, `Tugaskan Petugas`, `Proses`, `Detail`, `Input Timbangan` | **AKTIF** | **AKTIF** *(operasional utama)* | `hasAnyRole('ADMIN', 'PETUGAS')` |
+| **Penjemputan (`PenjemputanPanel`)** | **`Void / Batalkan`** *(reversal saldo & poin)* | **AKTIF** | **TERKUNCI** *(badge `Void Khusus Admin`)* | `@PreAuthorize("hasRole('ADMIN')")` |
+| **Dompet Digital (`DompetPanel`)** | Monitoring Saldo & Leaderboard | **AKTIF** | **AKTIF** *(monitoring)* | `hasAnyRole('ADMIN', 'PETUGAS')` |
+| **Dompet Digital (`DompetPanel`)** | **`Top-up`** *(kredit saldo manual)* | **AKTIF** | **TERKUNCI** *(badge `Top-up Khusus Admin`)* | `@PreAuthorize("hasRole('ADMIN')")` |
+| **Lokasi Bank (`UsersLokasiPanel`)** | `+ Tambah Lokasi`, `Edit`, `Hapus`, Context Menu Hapus | **AKTIF** | **TERKUNCI** *(hanya `Detail` & `Refresh`)* | `@PreAuthorize("hasRole('ADMIN')")` |
+| **Menu Sistem (`DashboardView`)** | `Manajemen User`, `Audit Log`, `Verifikasi & Approval`, `Bank Sampah` | **AKTIF** | **DISEMBUNYIKAN + ROUTE GUARD** | `@PreAuthorize("hasRole('ADMIN')")` |
 
 ---
 
-## 4. Bukti Perbaikan Bug (Sebelum vs Sesudah Diperbaiki)
+## 3. Bukti Visual Screenshot Sebelum vs Sesudah Perbaikan
 
-Seluruh bug berikut ditemukan secara nyata pada kode repositori `unkronnn/Resik` (commit awal `34cc056`), direproduksi terlebih dahulu menggunakan unit test JUnit 5 hingga menghasilkan kegagalan empiris (*12 failure di `backend-api` dan 3 failure di `desktop-admin`*), lalu diperbaiki dan diverifikasi ulang hingga lulus 100%.
+Seluruh tangkapan layar berikut direkam langsung dari aplikasi **Resik Desktop Admin** (`1280×800`) yang terhubung ke server produksi VPS (`http://43.157.243.87:8081/api`):
 
-### BUG-01 (Critical): Integritas Transaksi pada `PenjemputanService.java`
-- **Lokasi:** `backend-api/src/main/java/com/resik/api/service/PenjemputanService.java` (`timbangSampah`, `createPenjemputan`, `updateStatus`).
-- **Temuan Sebelum Diperbaiki:**
-  1. `timbangSampah()` hanya memeriksa `if (req.details() != null)` tanpa menolak list kosong (`List.of()`), sehingga penjemputan tanpa rincian tetap diselesaikan sebagai transaksi `BERHASIL` senilai `Rp 0`.
-  2. `td.detailId() == null` tidak dicek sebelum memanggil `detailRepo.findById(...)`, dan kepemilikan `dp.getPenjemputan().getId().equals(p.getId())` tidak divalidasi (*cross-pickup tampering*).
-  3. `updateStatus(id, SELESAI)` memungkinkan bypass penyelesaian transaksi tanpa melalui `timbangSampah()`.
-  4. `createPenjemputan()` tidak menolak alamat kosong (`"   "`) dan estimasi berat negatif (`-2.5 kg`).
-- **Bukti Log Kegagalan (Sebelum Diperbaiki):**
-  ```text
-  [ERROR] PenjemputanServiceTest.timbangSampah_menolakDetailKosongAtauNull:212
-          Unexpected exception type thrown, expected: <IllegalArgumentException> but was: <NullPointerException>
-  [ERROR] PenjemputanServiceTest.timbangSampah_menolakDetailMilikPenjemputanLain:244
-          Unexpected exception type thrown, expected: <IllegalArgumentException> but was: <NullPointerException>
-  [ERROR] PenjemputanServiceTest.updateStatus_menolakStatusNullDanBypassSelesaiTanpaTimbang:398
-          Expected java.lang.IllegalStateException to be thrown, but nothing was thrown.
-  [ERROR] PenjemputanServiceTest.createPenjemputan_menolakAlamatKosongDanEstimasiBeratTidakPositif:313
-          Unexpected exception type thrown, expected: <IllegalArgumentException> but was: <NullPointerException>
-  ```
-- **Perbaikan (Sesudah Diperbaiki):**
-  ```java
-  if (req.details() == null || req.details().isEmpty()) {
-      throw new IllegalArgumentException("Minimal satu rincian timbangan sampah wajib diisi");
-  }
-  for (PenjemputanDtos.TimbangDetail td : req.details()) {
-      if (td == null || td.detailId() == null) {
-          throw new IllegalArgumentException("ID rincian penjemputan wajib diisi");
-      }
-      if (td.beratAktual() == null || td.beratAktual().compareTo(BigDecimal.ZERO) <= 0) {
-          throw new IllegalArgumentException("Berat aktual harus lebih besar dari 0");
-      }
-      DetailPenjemputan dp = detailRepo.findById(td.detailId())
-              .orElseThrow(() -> new IllegalArgumentException("Detail penjemputan tidak ditemukan"));
-      if (dp.getPenjemputan() == null || !Objects.equals(dp.getPenjemputan().getId(), p.getId())) {
-          throw new IllegalArgumentException("Detail penjemputan #" + td.detailId() + " bukan milik penjemputan #" + p.getId());
-      }
-      ...
-  }
-  ```
-  Ditambahkan pula guard wajib pada `createPenjemputan()` (alamat wajib & `estimasiBerat > 0`) dan `updateStatus()` (tolak `null` & tolak bypass `SELESAI`). **Hasil Sesudah:** `PenjemputanServiceTest` lulus **12/12**.
+### A. Bukti Perbaikan BUG-02 — Klasifikasi Kategori `ANORGANIK` vs `ORGANIK` (`TransaksiDAO` & `LaporanPanel`)
+- **Sebelum (`commit 34cc056`):** ![Sebelum BUG-02](../screenshots-pengujian/before-04-bug-anorganik-laporan.png) — 3 setoran `ANORGANIK` + 1 `ORGANIK` seluruhnya salah masuk ke **`Organik: 4 · 100%`** dan `Anorganik: 0` karena `"ANORGANIK".contains("ORGANIK") == true`.
+- **Sesudah (`v3.8.5`):** ![Sesudah BUG-02](../screenshots-pengujian/after-06-laporan-anorganik-fixed.png) — Klasifikasi akurat **`Anorganik: 3 · 75%`** dan **`Organik: 1 · 25%`**.
+
+### B. Bukti RBAC Pembatasan Tombol — Panel Data Sampah (`PETUGAS`)
+- **Sebelum:** ![Sebelum RBAC Sampah](../screenshots-pengujian/before-01-petugas-sampah-no-rbac.png) — Peran `PETUGAS` masih dapat menekan `+ Tambah Sampah`, `Edit`, dan `Hapus`.
+- **Sesudah:** ![Sesudah RBAC Sampah](../screenshots-pengujian/after-03-petugas-sampah-rbac.png) — Seluruh tombol mutasi tarif terkunci (`Icon.LOCK` + `setDisable(true)`) dengan badge `Mode Petugas · Read-Only`.
+
+### C. Bukti RBAC Pembatasan Tombol — Panel Penjemputan (`Void / Batalkan`)
+- **Sebelum:** ![Sebelum RBAC Void](../screenshots-pengujian/before-02-petugas-penjemputan-no-rbac.png) — Tombol `Void / Batalkan` masih terbuka bagi `PETUGAS`.
+- **Sesudah:** ![Sesudah RBAC Void](../screenshots-pengujian/after-04-petugas-penjemputan-rbac.png) — Tombol operasional tetap aktif, sedangkan `Void / Batalkan` terkunci dengan badge `Void Khusus Admin`.
+
+### D. Bukti RBAC Pembatasan Tombol — Panel Dompet Digital (`Top-up`)
+- **Sebelum:** ![Sebelum RBAC Topup](../screenshots-pengujian/before-03-petugas-dompet-no-rbac.png) — Tombol `Top-up` pada setiap baris nasabah masih aktif untuk `PETUGAS`.
+- **Sesudah:** ![Sesudah RBAC Topup](../screenshots-pengujian/after-05-petugas-dompet-rbac.png) — Seluruh tombol `Top-up` terkunci dengan badge `Top-up Khusus Admin`.
+
+### E. Gerbang Masuk (`LoginView` v3.8.5) & Perbandingan Akses Penuh `ADMIN`
+- **Gerbang Login (`FormLogin`):** ![FormLogin v3.8.5](../screenshots-pengujian/after-01-login-form.png)
+- **Akses Penuh `ADMIN`:** ![Admin Full Access](../screenshots-pengujian/after-02-admin-sampah-full.png)
 
 ---
 
-### BUG-02 (High): Misklasifikasi Kategori `ANORGANIK` → `ORGANIK` & NPE di `TransaksiDAO.java` & `LaporanPanel.java`
-- **Lokasi:** `desktop-admin/src/main/java/com/resik/admin/dao/TransaksiDAO.java` dan `desktop-admin/src/main/java/com/resik/admin/ui/panels/LaporanPanel.java`.
-- **Temuan Sebelum Diperbaiki:**
-  1. Pada `getRingkasanPeriode()` dan `LaporanPanel.updateCharts()`, peta `LinkedHashMap` meletakkan kunci `"ORGANIK"` lebih dulu daripada `"ANORGANIK"`. Karena `"ANORGANIK".contains("ORGANIK")` bernilai `true` lalu langsung `break;`, seluruh setoran berbasis catatan `ANORGANIK` salah masuk ke kategori `ORGANIK`.
-  2. Jika daftar `filtered` mengandung elemen `null`, `p.getStatus()` melempar `NullPointerException`. Selain itu `LaporanPanel.matchesBank()` rawan NPE/`ArrayIndexOutOfBoundsException` jika `p.getId()` bernilai `null` atau `<= 0`.
-- **Bukti Log Kegagalan (Sebelum Diperbaiki):**
-  ```text
-  [ERROR] TransaksiDAOTest.getRingkasanPeriode_klasifikasiCatatanAnorganikTidakSalahJadiOrganik:36
-          Catatan ANORGANIK harus dihitung ke ANORGANIK, bukan salah masuk ORGANIK ==> expected: <1> but was: <0>
-  [ERROR] TransaksiDAOTest.getRingkasanPeriode_amanTerhadapElemenNullDanListKosong:52
-          Caused by: java.lang.NullPointerException: Cannot invoke "Penjemputan.getStatus()" because "p" is null
-          at com.resik.admin.dao.TransaksiDAO.getRingkasanPeriode(TransaksiDAO.java:84)
-  ```
-- **Perbaikan (Sesudah Diperbaiki):**
-  ```java
-  public static String resolveKategoriFromCatatan(String catatan) {
-      if (catatan == null || catatan.isBlank()) return null;
-      String upper = catatan.toUpperCase();
-      if (upper.contains("ANORGANIK")) return "ANORGANIK";
-      if (upper.contains("ORGANIK")) return "ORGANIK";
-      if (upper.contains("B3")) return "B3";
-      if (upper.contains("RESIDU")) return "RESIDU";
-      return null;
-  }
-  ```
-  Ditambahkan `if (p == null) continue;` di `TransaksiDAO.getRingkasanPeriode()`, dipakai ulang di `LaporanPanel.updateCharts()`, dan `matchesBank()` diamankan menggunakan null-check + `Math.floorMod`. **Hasil Sesudah:** `TransaksiDAOTest` lulus **3/3**.
+## 4. Tabel Pengujian Black-Box Testing (15 Skenario)
+
+| ID | Modul / Fitur | Tipe Kasus | Skenario & Data Uji | Hasil Diharapkan | Hasil Aktual | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: |
+| **BB-01** | Login (`LoginView` & `AuthService`) | *Happy Path* | Masuk sebagai `ADMIN` (`admin2@resik.id`) & `PETUGAS` (`petugas@resik.id`). | JWT diterbitkan, sesi tersimpan, menu & tombol mengikuti peran. | Login sukses untuk kedua peran, UI menyesuaikan otomatis. | **LULUS** |
+| **BB-02** | Login (`LoginView` & `AuthService`) | *Negative Case* | Email kosong `""`, password kosong, password salah, atau akun `MASYARAKAT`. | Ditolak dengan pesan validasi/akses jelas tanpa crash. | Banner error tampil; API mengembalikan HTTP 400/401; `MASYARAKAT` ditolak. | **LULUS** |
+| **BB-03** | CRUD Sampah (`SampahPanel` & `SampahService`) | *Happy Path* | Sebagai `ADMIN`: tambah `Botol PET` (`ANORGANIK`, Rp 3.500), edit ke Rp 2.000, hapus. | Data tersimpan, kategori uppercase, audit log tercatat. | Create, Update, Delete sukses + audit log (`SampahServiceTest`). | **LULUS** |
+| **BB-04** | CRUD Sampah + RBAC | *Negative Case* | Nama kosong, kategori `"LAINNYA"`, harga `"dua ribu"`; login `PETUGAS` mencoba edit/hapus. | Input cacat ditolak `FormValidator`; tombol ubah/hapus terkunci & API 403 untuk `PETUGAS`. | Validasi menolak tanpa korup tabel; tombol terkunci & API menolak 403. | **LULUS** |
+| **BB-05** | CRUD Sampah | *Boundary Value* | Tarif `hargaPerKg = 0` (Residu) vs `hargaPerKg = -1`. | `0` diterima; `-1` ditolak HTTP 400. | `0` tersimpan valid; `-1` ditolak (`SampahServiceTest`, `FormValidatorTest`). | **LULUS** |
+| **BB-06** | CRUD Penjemputan | *Happy Path* | Buat penjemputan valid (`ORGANIK`, `5 kg`, `2026-12-18`) & tugaskan petugas. | Status `MENUNGGU` + QR unik → `DIJADWALKAN`. | QR `RESIK-*` terbuat & penugasan petugas sinkron. | **LULUS** |
+| **BB-07** | CRUD Penjemputan | *Negative Case* | Alamat kosong, tanggal `"18-12-2026"` / `"2026-99-99"`, estimasi `"-2.5"`. | Seluruh input cacat ditolak tanpa substitusi diam-diam. | Dialog validasi & backend menolak tepat. | **LULUS** |
+| **BB-08** | Transaksi & Timbangan | *Happy Path* | Timbang `4.0 kg` Plastik (Rp 2.500/kg) pada status `DIPROSES`. | Transaksi Rp 10.000, saldo +10.000, poin +10, status `SELESAI`, ledger `KREDIT`. | Seluruh mutasi atomik & sinkron (`PenjemputanServiceTest`). | **LULUS** |
+| **BB-09** | Transaksi & Timbangan | *Boundary Value* | Berat `0` / `-3.5`, detail kosong, timbang ulang `SELESAI` vs batas `0.1 kg`. | `<= 0`, detail kosong, dan *double-credit* ditolak; `0.1 kg` diterima (`Rp 300`). | Pelanggaran ditolak; `0.1 kg` terhitung tepat Rp 300. | **LULUS** |
+| **BB-10** | Dompet (Top-up & Tarik) + RBAC | *Boundary Value & Negative* | Tarik pas saldo (`15.000` → `0`); tarik berlebih (409); top-up `0`/`-50000`/`"abc"`; `PETUGAS` buka Dompet. | Tarik pas sukses; berlebih 409; non-positif/teks 400; `Top-up` terkunci bagi `PETUGAS`. | Seluruh aturan batas & RBAC terpenuhi (`DompetServiceTest`, `after-05`). | **LULUS** |
+| **BB-11** | Void Transaksi | *Happy Path* | Sebagai `ADMIN`: void setoran `SELESAI` Rp 12.000 (saldo Rp 20.000, poin 25). | Status `DIBATALKAN`, transaksi `GAGAL`, saldo Rp 8.000, poin 13, ledger `REVERSAL`. | Reversal saldo/poin & audit `VOID` berjalan atomik. | **LULUS** |
+| **BB-12** | Void Transaksi + RBAC | *Negative & Boundary* | Double-void, void saat saldo < transaksi, serta akses tombol `Void` oleh `PETUGAS`. | Double-void & saldo kurang ditolak 409; `Void` terkunci di GUI & 403 di API untuk `PETUGAS`. | State konsisten; tombol `Void` terkunci pada `after-04`. | **LULUS** |
+| **BB-13** | Laporan & Filter | *Happy & Boundary* | Filter `2026-10-19 s.d. 2026-10-22`, batas 1 hari, dan klasifikasi 3 `ANORGANIK` + 1 `ORGANIK`. | Rentang inklusif akurat & `ANORGANIK` terpisah tepat dari `ORGANIK`. | `Anorganik: 3 (75%)`, `Organik: 1 (25%)` akurat (`after-06`, `TransaksiDAOTest`). | **LULUS** |
+| **BB-14** | Ekspor CSV & PDF | *Negative Case* | Tanggal kosong, `"31-10-2026"`, rentang terbalik; ekspor periode kosong / elemen `null`. | Tanggal cacat ditolak dialog validasi; ekspor kosong menghasilkan CSV BOM & PDF valid. | Validasi aktif; file CSV (`0xEF 0xBB 0xBF`) & OpenPDF (`%PDF-`) valid. | **LULUS** |
+| **BB-15** | User & Lokasi + RBAC | *Negative Case* | Email `"bukan-email"`, password `"123"`, nama/alamat lokasi kosong; akses `Users`/`Audit` oleh `PETUGAS`. | Input cacat ditolak; rute admin & tombol CRUD Lokasi diblokir untuk `PETUGAS`. | Validasi & route guard berjalan tanpa crash (`AuthServiceTest`). | **LULUS** |
 
 ---
 
-### BUG-03 (High): Validasi Timbangan & *Silent Exception* pada `PenjemputanPanel.java`
-- **Lokasi:** `desktop-admin/src/main/java/com/resik/admin/ui/panels/PenjemputanPanel.java` (`showTimbangan` & `addBtn`).
-- **Temuan Sebelum Diperbaiki:**
-  1. Pada dialog **Input Hasil Timbangan**, pengguna dapat memasukkan berat `0` atau negatif (`-5`), atau memilih baris yang sudah `SELESAI`/`DIBATALKAN`. GUI langsung mengubah status tabel menjadi `SELESAI` dan menampilkan dialog `"Berhasil"`, sementara exception HTTP 400/409 dari backend ditelan diam-diam oleh `catch (Exception ignored) { }`.
-  2. Pada dialog **Tambah Penjemputan**, format tanggal salah (`"abc"`) atau berat tidak valid diam-diam diganti menjadi `LocalDate.now()` / `1 kg` tanpa peringatan kepada pengguna.
-- **Perbaikan (Sesudah Diperbaiki):**
-  - Menambahkan guard `FormValidator.canTimbangStatus(sel[5])` untuk memblokir penimbangan ulang pada status `SELESAI`/`DIBATALKAN`.
-  - Memvalidasi berat wajib positif melalui `FormValidator.parseWeightKg(...)` sebelum memanggil API.
-  - Memperbarui baris tabel dan menampilkan dialog `"Berhasil"` **hanya setelah** `ApiService.timbangSampah(...)` sukses; bila gagal, menampilkan dialog `"Error"` pada `Platform.runLater(...)`.
-  - Memvalidasi kategori, alamat, tanggal ISO `YYYY-MM-DD`, dan estimasi berat positif pada form Tambah Penjemputan.
+## 5. Ringkasan White-Box Testing (55/55 JUnit 5 Lulus) & Rekapitulasi Bug
 
----
+| Modul | Kelas Uji JUnit 5 | Jumlah Uji | Fokus White-Box | Hasil |
+| :--- | :--- | :---: | :--- | :---: |
+| `backend-api` | `PenjemputanServiceTest` | 12 | Loop 3 item, rollback di tengah loop, guard detail kosong/cross-pickup, bypass `SELESAI`, reversal void | **12/12 LULUS** |
+| `backend-api` | `SampahServiceTest` | 6 | Branch CRUD, normalisasi kategori, payload null, batas harga `0` vs `-1`, cek ID hapus | **6/6 LULUS** |
+| `backend-api` | `ResikControllerBlackBoxTest` | 6 | MockMvc HTTP JSON rusak, angka teks, tanggal salah, enum ilegal, ID non-angka, void 409 | **6/6 LULUS** |
+| `backend-api` | `DompetServiceTest` | 5 | Branch & boundary tarik penuh hingga `0`, saldo kurang 409, top-up positif/negatif/null | **5/5 LULUS** |
+| `backend-api` | `AuthServiceTest` | 4 | Branch registrasi/login: null, blank, regex email, panjang password, BCrypt | **4/4 LULUS** |
+| `backend-api` | `LaporanServiceTest` | 4 | Agregasi SQL `BETWEEN`, validasi tanggal terbalik & parsial kosong | **4/4 LULUS** |
+| `backend-api` | `GlobalExceptionHandlerTest` | 3 | Pemetaan JSON rusak, type mismatch, missing param, FK integrity, fallback 500 aman | **3/3 LULUS** |
+| `desktop-admin` | `LaporanServiceTest` | 4 | Validasi periode string, CSV UTF-8 BOM, OpenPDF 1.3.30, null-safety `ringkasan`/list | **4/4 LULUS** |
+| `desktop-admin` | `TransaksiDAOTest` | 3 | Resolusi kategori `ANORGANIK` vs `ORGANIK`, elemen null, filter batas 1 hari | **3/3 LULUS** |
+| `desktop-admin` | `FormValidatorTest` | 3 | Parsing berat (`kg`/koma/`0`/negatif/teks), tarif, top-up, tanggal ISO, email, status timbang | **3/3 LULUS** |
+| `desktop-admin` | `AuthServiceTest` | 3 | Seed akun ter-hash `PenggunaDAO`, matriks izin `ADMIN` vs `PETUGAS`, tolak `MASYARAKAT` | **3/3 LULUS** |
+| `desktop-admin` | `PasswordUtilTest` | 2 | PBKDF2-HMAC-SHA256 salt unik, verifikasi constant-time, deteksi BCrypt & tolak input kosong | **2/2 LULUS** |
+| **TOTAL** | **12 Kelas Uji (`backend-api` + `desktop-admin`)** | **55** | **Branch · Loop · Boundary · Exception/Rollback · Auth/RBAC · Anti-Crash** | **55/55 LULUS** |
 
-### BUG-04 (High): Crash `NumberFormatException`, Korup State Tabel, & Editor `DatePicker` pada Panel Desktop
-- **Lokasi:** `SampahPanel.java`, `DompetPanel.java`, `LaporanPanel.java`, `UsersLokasiPanel.java`, dan kelas baru `FormValidator.java`.
-- **Temuan Sebelum Diperbaiki:**
-  1. `new BigDecimal(vals.get("harga"))` di `SampahPanel` dan `DompetPanel` melempar `NumberFormatException` dengan pesan `null` (`"Gagal tambah: null"`) saat input kosong/teks.
-  2. Pada `SampahPanel.editSampah()`, properti objek baris tabel (`sel.setNama(...)`) sudah diubah **sebelum** validasi angka dan panggilan API berhasil, sehingga data tabel lokal terkorupsi saat input salah.
-  3. `DompetPanel` tidak memvalidasi nominal top-up `<= 0` di sisi klien.
-  4. `LaporanPanel` tombol **Filter** membaca `txtTglMulai.getValue()` (nilai lama) alih-alih teks aktual pada `getEditor().getText()`, sehingga input tanggal salah (`"31-10-2026"`) yang diketik manual tidak memicu pesan error format.
-- **Perbaikan (Sesudah Diperbaiki):**
-  - Seluruh form disatukan menggunakan `com.resik.admin.util.FormValidator` (teruji di `FormValidatorTest` 3/3 lulus).
-  - `editSampah()` memvalidasi seluruh field ke variabel lokal dan objek payload terpisah terlebih dahulu, lalu hanya menyalin ke baris tabel setelah update API berhasil.
-  - `LaporanPanel` memvalidasi `txtTglMulai.getEditor().getText()` dan `txtTglAkhir.getEditor().getText()` langsung melalui `laporanService.validasiPeriode(mulaiText, akhirText)`.
-
----
-
-### BUG-05 (Medium): *Unhandled Exceptions* & Null-Safety pada Backend dan Ekspor Laporan
-- **Lokasi:** `GlobalExceptionHandler.java`, `AuthService.java`, `SampahService.java`, `DompetController.java`, `PenjemputanController.java`, `LokasiController.java`, dan `desktop-admin/.../LaporanService.java`.
-- **Temuan Sebelum Diperbaiki:**
-  1. `AuthService.register/login(null)` dan `SampahService.create(null)` melempar `NullPointerException`; `SampahService.delete(999L)` tidak memvalidasi keberadaan ID.
-  2. `GlobalExceptionHandler` belum menangani `HttpMessageNotReadableException` (JSON/angka rusak), `MethodArgumentTypeMismatchException` (tanggal/ID bukan tipe valid), `MissingServletRequestParameterException`, `DataIntegrityViolationException`, dan fallback `Exception`.
-  3. `desktop-admin/LaporanService.eksporLaporanCsv/Pdf()` melempar `NullPointerException` apabila `ringkasan == null` atau `data` mengandung elemen `null`.
-- **Bukti Log Kegagalan (Sebelum Diperbaiki):**
-  ```text
-  [ERROR] SampahServiceTest.create_menolakPayloadNullAtauNamaKosong:54
-          Caused by: java.lang.NullPointerException: Cannot invoke "Sampah.getNama()" because "s" is null
-  [ERROR] AuthServiceTest.login_menolakInputKosongAtauNull:56
-          Caused by: java.lang.NullPointerException: Cannot invoke "LoginRequest.email()" because "req" is null
-  [ERROR] LaporanServiceTest.eksporLaporan_amanSaatRingkasanNullAtauDataMengandungNull:72
-          Caused by: java.lang.NullPointerException: Cannot invoke "Penjemputan.getTanggalJemput()" because "p" is null
-  ```
-- **Perbaikan (Sesudah Diperbaiki):**
-  - Melengkapi `GlobalExceptionHandler` untuk 10 kategori exception dengan respons JSON konsisten `{"status": "GAGAL", "error": "..."}`.
-  - Menambahkan validasi input lengkap pada `AuthService`, `SampahService`, `DompetController`, `PenjemputanController`, `LokasiController`, serta null-guard fallback ringkasan pada `desktop-admin/LaporanService`. **Hasil Sesudah:** Seluruh 50/50 unit & controller test lulus tanpa satu pun NPE atau HTTP 500 tak tertangani.
-
----
-
-## 5. Verifikasi Aplikasi Bebas dari Crash (*Zero Unhandled Exception*)
-
-| Skenario Input Ekstrem / Cacat | Komponen Diuji | Perilaku yang Diverifikasi | Bukti Otomatis | Status |
-| :--- | :--- | :--- | :--- | :---: |
-| Input string kosong (`""` / `"   "`) pada form Login, Sampah, Penjemputan, Top-up, User, Lokasi, Filter Tanggal | `FormValidator`, `AuthService`, `SampahService`, `PenjemputanService`, `LaporanService` | Ditolak dengan pesan validasi Bahasa Indonesia yang jelas; tidak ada `NullPointerException` atau `NumberFormatException`. | `FormValidatorTest`, `AuthServiceTest`, `SampahServiceTest`, `LaporanServiceTest` | **BEBAS CRASH** |
-| Input format angka salah (`"abc"`, `"dua ribu"`, `"lima puluh ribu"`) pada Harga, Berat, dan Top-up | `FormValidator`, `DompetController`, `GlobalExceptionHandler` | GUI menampilkan dialog validasi; REST API mengembalikan HTTP `400 Bad Request` JSON terstruktur. | `FormValidatorTest`, `ResikControllerBlackBoxTest` | **BEBAS CRASH** |
-| Input format tanggal salah (`"31-10-2026"`, `"2026-99-99"`) atau rentang terbalik | `LaporanPanel`, `LaporanService`, `LaporanController`, `GlobalExceptionHandler` | Ditolak dengan pesan format `YYYY-MM-DD` / rentang terbalik; HTTP `400` JSON tanpa crash. | `LaporanServiceTest`, `ResikControllerBlackBoxTest` | **BEBAS CRASH** |
-| JSON body rusak, tipe path ID salah (`/api/sampah/bukan-id`), enum status ilegal (`STATUS_NGACO`), pelanggaran FK | `PenjemputanController`, `SampahController`, `GlobalExceptionHandler` | Seluruhnya tertangkap handler global menjadi HTTP `400`/`409` JSON rapi; **0 HTTP 500 stack trace**. | `GlobalExceptionHandlerTest`, `ResikControllerBlackBoxTest` | **BEBAS CRASH** |
-| Daftar transaksi kosong, elemen `null`, atau `ringkasan == null` saat ringkasan & ekspor CSV/PDF | `TransaksiDAO`, `LaporanService` (Desktop) | Menghasilkan nilai agregat `0` serta file `.csv` (UTF-8 BOM) & `.pdf` (OpenPDF) valid tanpa crash. | `TransaksiDAOTest`, `LaporanServiceTest` | **BEBAS CRASH** |
-
----
-
-## 6. Rekapitulasi Build & Eksekusi Pengujian Akhir
-
-```text
-$ mvn -f backend-api/pom.xml package
-[INFO] Results:
-[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
-[INFO] Building jar: backend-api/target/resik-api-1.0.0.jar
-[INFO] BUILD SUCCESS
-
-$ mvn -f desktop-admin/pom.xml package
-[INFO] Results:
-[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
-[INFO] Building jar: desktop-admin/target/resik-desktop-1.0.0.jar
-[INFO] BUILD SUCCESS
-```
-
-> **Kesimpulan:** Seluruh target praktikum *Risk-Based Testing* dan *Target Praktikum* (minimal 10–12 skenario Black-Box → **15 skenario**, minimal 3–5 metode uji White-Box JUnit 5 → **50 metode uji**, bukti perbaikan minimal 2 bug → **5 bug nyata** lengkap dengan bukti sebelum & sesudah, serta verifikasi aplikasi **bebas crash / 0 unhandled exception**) telah terpenuhi sepenuhnya dan siap masuk ke tahap Finalisasi & Dokumentasi.
+### Lima Bug Utama yang Diperbaiki (Ringkasan Sebelum → Sesudah)
+1. **BUG-01 (`PenjemputanService.java`):** Sebelumnya `timbangSampah()` menerima `details` kosong (`Rp 0`), tidak mengecek `detailId == null` / kepemilikan lintas penjemputan, `updateStatus(..., SELESAI)` bypass penimbangan, `createPenjemputan()` meloloskan alamat kosong & berat negatif → seluruh guard ditambahkan (**12/12 lulus**; sebelum perbaikan 5 gagal).
+2. **BUG-02 (`TransaksiDAO.java` & `LaporanPanel.java`):** Sebelumnya `"ANORGANIK".contains("ORGANIK") == true` membuat grafik salah menampilkan `Organik 4 · 100%, Anorganik 0` (`before-04`), dan elemen `null` memicu NPE → diperbaiki via `resolveKategoriFromCatatan()` & null-guard (`after-06`: `Anorganik 3 · 75%, Organik 1 · 25%`).
+3. **BUG-03 (`PenjemputanPanel.java`):** Sebelumnya `showTimbangan()` menerima berat `<= 0` & status `SELESAI`/`DIBATALKAN`, memutasi tabel dulu, lalu menelan error API dengan `catch (Exception ignored) {}` → divalidasi via `FormValidator`, UI diperbarui setelah API sukses, error ditampilkan eksplisit.
+4. **BUG-04 (`SampahPanel`, `DompetPanel`, `LaporanPanel`, `UsersLokasiPanel`):** Sebelumnya raw `NumberFormatException(null)`, mutasi baris `editSampah()` sebelum validasi/API, top-up `<= 0` lolos di klien, dan `DatePicker` membaca nilai lama → disatukan ke `FormValidator` & `getEditor().getText()`.
+5. **BUG-05 (`GlobalExceptionHandler`, `AuthService`, `SampahService`, `DompetController`, `PenjemputanController`, `desktop/LaporanService`) + RBAC:** Sebelumnya NPE/unhandled exception pada input cacat/null dan tidak ada pembatasan tombol peran `PETUGAS` (`before-01..03`) → 10 handler global + PBKDF2/BCrypt Auth + pembatasan tombol GUI & `@PreAuthorize("hasRole('ADMIN')")` (`after-01..05`).

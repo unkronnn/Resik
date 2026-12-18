@@ -199,118 +199,123 @@ public final class UsersLokasiPanel {
         Ui.monoColumn(c4, false);
         table.getColumns().addAll(c1, c2, c3, c4);
 
-        FlowPane bar = Ui.toolbar(
-                Ui.button("+ Tambah Lokasi", "btn-primary", e -> {
-                    CrudDialog.showForm("Tambah Lokasi", "Simpan",
-                            List.of(
-                                    new CrudDialog.FormField("nama", "Nama", "Bank Sampah Resik..."),
-                                    new CrudDialog.FormField("alamat", "Alamat", "Jl. ..."),
-                                    new CrudDialog.FormField("jam", "Jam Operasional", "08:00-17:00"),
-                                    new CrudDialog.FormField("telepon", "Telepon", "0812-...")
-                            ), null
-                    ).ifPresent(vals -> {
-                        try {
-                            String namaLokasi = FormValidator.requireText(vals.get("nama"), "Nama lokasi");
-                            String alamatLokasi = FormValidator.requireText(vals.get("alamat"), "Alamat lokasi");
-                            ApiService.createLokasi(namaLokasi, alamatLokasi,
-                                    vals.getOrDefault("jam", "").trim(), vals.getOrDefault("telepon", "").trim());
-                            showLokasi();
-                            CrudDialog.showInfo("Berhasil", "Lokasi ditambahkan ke VPS.");
-                        } catch (IllegalArgumentException ex) {
-                            CrudDialog.showInfo("Validasi", ex.getMessage());
-                        } catch (Exception ex) {
-                            CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
-                        }
-                    });
-                }),
-                Ui.button("Detail", "btn-secondary", e -> {
-                    String[] sel = table.getSelectionModel().getSelectedItem();
-                    if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
-                    showLokasiDetail(sel);
-                }),
-                Ui.button("Edit", "btn-secondary", e -> {
-                    String[] sel = table.getSelectionModel().getSelectedItem();
-                    if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
-                    Map<String, String> init = new HashMap<>();
-                    init.put("nama", sel[0]); init.put("alamat", sel[1]);
-                    init.put("jam", sel[2]); init.put("telepon", sel[3]);
-                    CrudDialog.showForm("Edit Lokasi", "Simpan",
-                            List.of(
-                                    new CrudDialog.FormField("nama", "Nama", ""),
-                                    new CrudDialog.FormField("alamat", "Alamat", ""),
-                                    new CrudDialog.FormField("jam", "Jam Operasional", ""),
-                                    new CrudDialog.FormField("telepon", "Telepon", "")
-                            ), init
-                    ).ifPresent(vals -> {
-                        String namaLokasi;
-                        String alamatLokasi;
-                        try {
-                            namaLokasi = FormValidator.requireText(vals.get("nama"), "Nama lokasi");
-                            alamatLokasi = FormValidator.requireText(vals.get("alamat"), "Alamat lokasi");
-                        } catch (IllegalArgumentException ex) {
-                            CrudDialog.showInfo("Validasi", ex.getMessage());
-                            return;
-                        }
-                        String jamLokasi = vals.getOrDefault("jam", "").trim();
-                        String telpLokasi = vals.getOrDefault("telepon", "").trim();
-                        Long lokasiId = sel.length > 4 ? FormValidator.parseOptionalLongId(sel[4]) : null;
-                        if (lokasiId != null && !AppConfig.DEMO_MODE) {
-                            try {
-                                ApiService.updateLokasi(lokasiId, namaLokasi, alamatLokasi, jamLokasi, telpLokasi, true);
-                                showLokasi();
-                                CrudDialog.showInfo("Berhasil", "Lokasi diperbarui di VPS.");
-                            } catch (Exception ex) {
-                                CrudDialog.showInfo("Error", "Gagal update lokasi: " + ex.getMessage());
-                            }
-                        } else {
-                            sel[0] = namaLokasi; sel[1] = alamatLokasi;
-                            sel[2] = jamLokasi; sel[3] = telpLokasi;
-                            table.refresh();
-                            CrudDialog.showInfo("Berhasil", "Lokasi diperbarui.");
-                        }
-                    });
-                }),
-                Ui.button("Hapus", "btn-danger-ghost", e -> {
-                    String[] sel = table.getSelectionModel().getSelectedItem();
-                    if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
-                    if (!CrudDialog.showDeleteConfirm(sel[0])) return;
-                    Long lokasiId = sel.length > 4 ? FormValidator.parseOptionalLongId(sel[4]) : null;
-                    if (lokasiId != null && !AppConfig.DEMO_MODE) {
-                        try {
-                            ApiService.deleteLokasi(lokasiId);
-                            showLokasi();
-                            CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
-                        } catch (Exception ex) {
-                            CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
-                        }
-                    } else {
-                        table.getItems().remove(sel);
-                    }
-                }),
-                Ui.button("Refresh", "btn-secondary", e -> showLokasi())
-        );
-
-        ContextMenu cm = new ContextMenu();
-        MenuItem deleteItem = new MenuItem("Hapus Lokasi");
-        deleteItem.setOnAction(e -> {
-            String[] sel = table.getSelectionModel().getSelectedItem();
-            if (sel != null) {
-                for (Map<String, Object> l : lokasiList) {
-                    if (String.valueOf(l.get("nama")).equals(sel[0])) {
-                        try {
-                            ApiService.deleteLokasi(((Number) l.get("id")).longValue());
-                            showLokasi();
-                            CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
-                        } catch (Exception ex) {
-                            CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
-                        }
-                        return;
-                    }
+        Button addLokasiBtn = Ui.button("+ Tambah Lokasi", "btn-primary", e -> {
+            CrudDialog.showForm("Tambah Lokasi", "Simpan",
+                    List.of(
+                            new CrudDialog.FormField("nama", "Nama", "Bank Sampah Resik..."),
+                            new CrudDialog.FormField("alamat", "Alamat", "Jl. ..."),
+                            new CrudDialog.FormField("jam", "Jam Operasional", "08:00-17:00"),
+                            new CrudDialog.FormField("telepon", "Telepon", "0812-...")
+                    ), null
+            ).ifPresent(vals -> {
+                try {
+                    String namaLokasi = FormValidator.requireText(vals.get("nama"), "Nama lokasi");
+                    String alamatLokasi = FormValidator.requireText(vals.get("alamat"), "Alamat lokasi");
+                    ApiService.createLokasi(namaLokasi, alamatLokasi,
+                            vals.getOrDefault("jam", "").trim(), vals.getOrDefault("telepon", "").trim());
+                    showLokasi();
+                    CrudDialog.showInfo("Berhasil", "Lokasi ditambahkan ke VPS.");
+                } catch (IllegalArgumentException ex) {
+                    CrudDialog.showInfo("Validasi", ex.getMessage());
+                } catch (Exception ex) {
+                    CrudDialog.showInfo("Error", "Gagal tambah: " + ex.getMessage());
                 }
+            });
+        });
+        Button detailLokasiBtn = Ui.button("Detail", "btn-secondary", e -> {
+            String[] sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
+            showLokasiDetail(sel);
+        });
+        Button editLokasiBtn = Ui.button("Edit", "btn-secondary", e -> {
+            String[] sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
+            Map<String, String> init = new HashMap<>();
+            init.put("nama", sel[0]); init.put("alamat", sel[1]);
+            init.put("jam", sel[2]); init.put("telepon", sel[3]);
+            CrudDialog.showForm("Edit Lokasi", "Simpan",
+                    List.of(
+                            new CrudDialog.FormField("nama", "Nama", ""),
+                            new CrudDialog.FormField("alamat", "Alamat", ""),
+                            new CrudDialog.FormField("jam", "Jam Operasional", ""),
+                            new CrudDialog.FormField("telepon", "Telepon", "")
+                    ), init
+            ).ifPresent(vals -> {
+                String namaLokasi;
+                String alamatLokasi;
+                try {
+                    namaLokasi = FormValidator.requireText(vals.get("nama"), "Nama lokasi");
+                    alamatLokasi = FormValidator.requireText(vals.get("alamat"), "Alamat lokasi");
+                } catch (IllegalArgumentException ex) {
+                    CrudDialog.showInfo("Validasi", ex.getMessage());
+                    return;
+                }
+                String jamLokasi = vals.getOrDefault("jam", "").trim();
+                String telpLokasi = vals.getOrDefault("telepon", "").trim();
+                Long lokasiId = sel.length > 4 ? FormValidator.parseOptionalLongId(sel[4]) : null;
+                if (lokasiId != null && !AppConfig.DEMO_MODE) {
+                    try {
+                        ApiService.updateLokasi(lokasiId, namaLokasi, alamatLokasi, jamLokasi, telpLokasi, true);
+                        showLokasi();
+                        CrudDialog.showInfo("Berhasil", "Lokasi diperbarui di VPS.");
+                    } catch (Exception ex) {
+                        CrudDialog.showInfo("Error", "Gagal update lokasi: " + ex.getMessage());
+                    }
+                } else {
+                    sel[0] = namaLokasi; sel[1] = alamatLokasi;
+                    sel[2] = jamLokasi; sel[3] = telpLokasi;
+                    table.refresh();
+                    CrudDialog.showInfo("Berhasil", "Lokasi diperbarui.");
+                }
+            });
+        });
+        Button hapusLokasiBtn = Ui.button("Hapus", "btn-danger-ghost", e -> {
+            String[] sel = table.getSelectionModel().getSelectedItem();
+            if (sel == null) { CrudDialog.showInfo("Info", "Pilih lokasi terlebih dahulu"); return; }
+            if (!CrudDialog.showDeleteConfirm(sel[0])) return;
+            Long lokasiId = sel.length > 4 ? FormValidator.parseOptionalLongId(sel[4]) : null;
+            if (lokasiId != null && !AppConfig.DEMO_MODE) {
+                try {
+                    ApiService.deleteLokasi(lokasiId);
+                    showLokasi();
+                    CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
+                } catch (Exception ex) {
+                    CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
+                }
+            } else {
+                table.getItems().remove(sel);
             }
         });
-        cm.getItems().add(deleteItem);
-        table.setContextMenu(cm);
+        ctx.restrictToAdmin(addLokasiBtn, "Tambah cabang lokasi hanya untuk peran ADMIN.");
+        ctx.restrictToAdmin(editLokasiBtn, "Ubah data lokasi hanya untuk peran ADMIN.");
+        ctx.restrictToAdmin(hapusLokasiBtn, "Hapus cabang lokasi hanya untuk peran ADMIN.");
+
+        FlowPane bar = Ui.toolbar(addLokasiBtn, detailLokasiBtn, editLokasiBtn, hapusLokasiBtn,
+                Ui.button("Refresh", "btn-secondary", e -> showLokasi()));
+
+        if (ctx.isAdmin()) {
+            ContextMenu cm = new ContextMenu();
+            MenuItem deleteItem = new MenuItem("Hapus Lokasi");
+            deleteItem.setOnAction(e -> {
+                String[] sel = table.getSelectionModel().getSelectedItem();
+                if (sel != null) {
+                    for (Map<String, Object> l : lokasiList) {
+                        if (String.valueOf(l.get("nama")).equals(sel[0])) {
+                            try {
+                                ApiService.deleteLokasi(((Number) l.get("id")).longValue());
+                                showLokasi();
+                                CrudDialog.showInfo("Berhasil", "Lokasi dihapus dari VPS.");
+                            } catch (Exception ex) {
+                                CrudDialog.showInfo("Error", "Gagal hapus: " + ex.getMessage());
+                            }
+                            return;
+                        }
+                    }
+                }
+            });
+            cm.getItems().add(deleteItem);
+            table.setContextMenu(cm);
+        }
 
         contentArea.getChildren().add(Ui.tableCard(
                 "Daftar Lokasi Bank Sampah",

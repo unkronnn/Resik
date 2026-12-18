@@ -28,7 +28,7 @@ public class LokasiController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public LokasiBankSampah create(@RequestBody LokasiBankSampah lokasi) {
         validateLokasi(lokasi);
         if (lokasi.getIsActive() == null) lokasi.setIsActive(true);
@@ -36,7 +36,7 @@ public class LokasiController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<LokasiBankSampah> update(@PathVariable Long id, @RequestBody LokasiBankSampah req) {
         validateLokasi(req);
         return repo.findById(id).map(l -> {
@@ -52,7 +52,7 @@ public class LokasiController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         if (!repo.existsById(id)) {
             throw new IllegalArgumentException("Lokasi #" + id + " tidak ditemukan");

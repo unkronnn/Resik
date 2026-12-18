@@ -3,6 +3,7 @@ package com.resik.admin.ui;
 import com.resik.admin.config.AppConfig;
 import com.resik.admin.model.Penjemputan;
 import com.resik.admin.service.ApiService;
+import com.resik.admin.service.AuthService;
 import com.resik.admin.service.DummyData;
 import com.resik.admin.ui.design.AppTitleBar;
 import com.resik.admin.ui.design.GlassCanvas;
@@ -315,11 +316,7 @@ public class DashboardView {
 
     private void logout() {
         chatPanel.disconnect();
-        AppConfig.authToken = null;
-        AppConfig.userId = null;
-        AppConfig.userRole = null;
-        AppConfig.userName = null;
-        AppConfig.userEmail = null;
+        AuthService.logout();
 
         Stage stage = (Stage) view.getScene().getWindow();
         WindowChrome chrome = WindowChrome.of(stage);
@@ -343,8 +340,14 @@ public class DashboardView {
         chrome.centerWithSize(w, h);
     }
 
-    /** Routes navigation cleanly to the modular panel matching {@code id}. */
+    /** Routes navigation cleanly to the modular panel matching {@code id}, enforcing RBAC. */
     public void navigateTo(String id) {
+        if (!AuthService.canAccessRoute(id)) {
+            CrudDialog.showInfo("Akses Dibatasi", "Menu ini hanya tersedia untuk peran ADMIN.");
+            sidebar.select("dashboard");
+            overviewPanel.show();
+            return;
+        }
         sidebar.select(id);
         switch (id) {
             case "penjemputan" -> penjemputanPanel.show();

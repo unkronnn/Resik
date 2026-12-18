@@ -25,13 +25,13 @@ public class EdukasiController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ArtikelEdukasi create(@RequestBody ArtikelEdukasi artikel) {
         return edukasiService.create(artikel);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ArtikelEdukasi> update(@PathVariable Long id, @RequestBody ArtikelEdukasi req) {
         return edukasiService.update(id, req)
                 .map(ResponseEntity::ok)
@@ -39,7 +39,7 @@ public class EdukasiController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         edukasiService.delete(id);
         return ResponseEntity.noContent().build();

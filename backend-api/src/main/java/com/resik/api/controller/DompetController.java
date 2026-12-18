@@ -37,7 +37,7 @@ public class DompetController {
     }
 
     @PutMapping("/topup/{userId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> topup(@PathVariable Long userId, @RequestBody Map<String, Object> req) {
         if (req == null) {
             throw new IllegalArgumentException("Payload top-up wajib diisi");

@@ -40,13 +40,13 @@ public class SampahController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Sampah create(@RequestBody Sampah sampah) {
         return sampahService.create(sampah);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Sampah> update(@PathVariable Long id, @RequestBody Sampah req) {
         return sampahService.update(id, req)
                 .map(ResponseEntity::ok)
@@ -54,7 +54,7 @@ public class SampahController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         sampahService.delete(id);
         return ResponseEntity.noContent().build();
