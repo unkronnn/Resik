@@ -7,7 +7,7 @@
 **Platform digital pengelolaan sampah yang menghubungkan masyarakat dengan bank sampah secara transparan dan real-time**
 
 [![Release](https://img.shields.io/github/v/release/unkronnn/Resik?style=for-the-badge&label=Latest%20Release&color=006FEE)](https://github.com/unkronnn/Resik/releases/latest)
-[![Tests](https://img.shields.io/badge/JUnit%205-10%2F10%20Passed-16A34A?style=for-the-badge)](#-pengujian-otomatis--integritas-transaksi)
+[![Tests](https://img.shields.io/badge/JUnit%205-50%2F50%20Passed-16A34A?style=for-the-badge)](#-pengujian-otomatis--integritas-transaksi)
 [![License](https://img.shields.io/badge/License-MIT-18181B?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android-2563EB?style=for-the-badge)](#-download-rilis-terbaru-v384)
 [![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.2.5-6DB33F?style=for-the-badge)](#-tech-stack)
@@ -182,10 +182,9 @@ Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admi
 
 ### Pengujian Otomatis & Integritas Transaksi
 - Seluruh mutasi saldo dan poin reward pada `PenjemputanService.java` dan `DompetService.java` (dipanggil oleh `DompetController.java`) dibungkus `@Transactional` dengan penguncian baris basis data (`findByIdForUpdate`) dan pencegahan *double-credit*.
-- Suite unit test **JUnit 5** di `backend-api` lulus **10/10**:
-  - `DompetServiceTest` (3 lulus)
-  - `LaporanServiceTest` (4 lulus)
-  - `PenjemputanServiceTest` (3 lulus)
+- Suite unit & integrasi **JUnit 5** lulus **50/50** (40 di `backend-api` + 10 di `desktop-admin`):
+  - `backend-api`: `PenjemputanServiceTest` (12), `SampahServiceTest` (6), `ResikControllerBlackBoxTest` (6), `DompetServiceTest` (5), `AuthServiceTest` (4), `LaporanServiceTest` (4), `GlobalExceptionHandlerTest` (3)
+  - `desktop-admin`: `LaporanServiceTest` (4), `TransaksiDAOTest` (3), `FormValidatorTest` (3)
 
 ---
 
@@ -227,6 +226,7 @@ Resik/
 
 ## Dokumentasi & Laporan PDF
 
+- [**Laporan Pengujian Singkat — Risk-Based Testing & Perbaikan Bug (5 Hal. PDF)**](docs/laporan/Laporan-Pengujian-Resik-PBO.pdf) | [**Versi Tabel Markdown**](docs/laporan/Laporan-Pengujian-Resik-PBO.md)
 - [**Laporan Tindak Lanjut Evaluasi Bimbingan & Rilis v3.8.4 (8 Hal. PDF)**](docs/laporan/Laporan-Evaluasi-Bimbingan-v3.8.4-Resik-PBO.pdf)
 - [**Laporan Praktikum Pertemuan 12 — Ekspor CSV/PDF & Analitik (6 Hal. PDF)**](docs/laporan/Laporan-Praktikum-Pertemuan-12-Resik-PBO.pdf)
 - [**Laporan Utama Proyek Resik PBO (PDF)**](docs/laporan/Laporan-Resik-PBO.pdf)
