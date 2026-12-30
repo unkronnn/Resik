@@ -37,6 +37,30 @@ public class LokasiBankSampah {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    /** MENUNGGU (pengajuan petugas), AKTIF, NONAKTIF, atau DITOLAK. */
+    @Column(nullable = false, length = 20)
+    private String status = "AKTIF";
+
+    private String pengelola;
+
+    private String rekening;
+
+    @Column(name = "komisi_persen", nullable = false, precision = 5, scale = 2)
+    private java.math.BigDecimal komisiPersen = java.math.BigDecimal.ZERO;
+
+    @Column(name = "kapasitas_harian", nullable = false)
+    private Integer kapasitasHarian = 0;
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getPengelola() { return pengelola; }
+    public void setPengelola(String pengelola) { this.pengelola = pengelola; }
+    public String getRekening() { return rekening; }
+    public void setRekening(String rekening) { this.rekening = rekening; }
+    public java.math.BigDecimal getKomisiPersen() { return komisiPersen; }
+    public void setKomisiPersen(java.math.BigDecimal komisiPersen) { this.komisiPersen = komisiPersen; }
+    public Integer getKapasitasHarian() { return kapasitasHarian; }
+    public void setKapasitasHarian(Integer kapasitasHarian) { this.kapasitasHarian = kapasitasHarian; }
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getNama() { return nama; }

@@ -1,77 +1,91 @@
 package com.resik.api.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resik.api.entity.LokasiBankSampah;
-import com.resik.api.repository.LokasiBankSampahRepository;
+import com.resik.api.security.Akses;
+import com.resik.api.service.LokasiService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
+
+import java.time.LocalDate;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/lokasi")
 public class LokasiController {
 
-    private final LokasiBankSampahRepository repo;
+    private final LokasiService service;
+    private final ObjectMapper mapper;
 
-    public LokasiController(LokasiBankSampahRepository repo) {
-        this.repo = repo;
+    public LokasiController(LokasiService service, ObjectMapper mapper) {
+        this.service = service;
+        this.mapper = mapper;
     }
 
+    /** Daftar publik: tanpa rekening, pengelola, dan komisi. */
     @GetMapping
-    public List<LokasiBankSampah> getAll() {
-        return repo.findByIsActiveTrue();
+    public List<Map<String, Object>> getAll() {
+        return service.aktif().stream().map(l -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", l.getId());
+            m.put("nama", l.getNama());
+            m.put("alamat", l.getAlamat());
+            m.put("jamOperasional", l.getJamOperasional());
+            m.put("telepon", l.getTelepon());
+            m.put("latitude", l.getLatitude());
+            m.put("longitude", l.getLongitude());
+            m.put("isActive", l.getIsActive());
+            return m;
+        }).toList();
     }
 
     @GetMapping("/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public List<LokasiBankSampah> getAllAdmin() {
-        return repo.findAll();
+        return service.semua();
+    }
+
+    @GetMapping("/performa")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    public List<Map<String, Object>> performa(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate sejak) {
+        return service.performa(sejak);
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public LokasiBankSampah create(@RequestBody LokasiBankSampah lokasi) {
-        validateLokasi(lokasi);
-        if (lokasi.getIsActive() == null) lokasi.setIsActive(true);
-        return repo.save(lokasi);
+    @PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    public LokasiBankSampah create(@RequestBody LokasiBankSampah lokasi, Authentication auth) {
+        return service.buat(lokasi, Akses.admin(auth));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<LokasiBankSampah> update(@PathVariable Long id, @RequestBody LokasiBankSampah req) {
-        validateLokasi(req);
-        return repo.findById(id).map(l -> {
-            l.setNama(req.getNama().trim());
-            l.setAlamat(req.getAlamat().trim());
-            l.setJamOperasional(req.getJamOperasional());
-            l.setTelepon(req.getTelepon());
-            l.setLatitude(req.getLatitude());
-            l.setLongitude(req.getLongitude());
-            if (req.getIsActive() != null) l.setIsActive(req.getIsActive());
-            return ResponseEntity.ok(repo.save(l));
-        }).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<LokasiBankSampah> update(@PathVariable Long id, @RequestBody JsonNode body) {
+        LokasiBankSampah req;
+        try {
+            req = mapper.treeToValue(body, LokasiBankSampah.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Format data lokasi tidak valid");
+        }
+        Set<String> dikirim = new HashSet<>();
+        body.fieldNames().forEachRemaining(dikirim::add);
+        return service.ubah(id, req, dikirim).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public LokasiBankSampah ubahStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        return service.ubahStatus(id, body.get("status"));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        if (!repo.existsById(id)) {
-            throw new IllegalArgumentException("Lokasi #" + id + " tidak ditemukan");
-        }
-        repo.deleteById(id);
+        service.hapus(id);
         return ResponseEntity.noContent().build();
-    }
-
-    private void validateLokasi(LokasiBankSampah lokasi) {
-        if (lokasi == null) {
-            throw new IllegalArgumentException("Data lokasi wajib diisi");
-        }
-        if (lokasi.getNama() == null || lokasi.getNama().isBlank()) {
-            throw new IllegalArgumentException("Nama lokasi bank sampah wajib diisi");
-        }
-        if (lokasi.getAlamat() == null || lokasi.getAlamat().isBlank()) {
-            throw new IllegalArgumentException("Alamat lokasi bank sampah wajib diisi");
-        }
-        lokasi.setNama(lokasi.getNama().trim());
-        lokasi.setAlamat(lokasi.getAlamat().trim());
     }
 }

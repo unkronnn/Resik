@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface LokasiBankSampahRepository extends JpaRepository<LokasiBankSampah, Long> {
     List<LokasiBankSampah> findByIsActiveTrue();
+
+    List<LokasiBankSampah> findAllByOrderByIdAsc();
 }

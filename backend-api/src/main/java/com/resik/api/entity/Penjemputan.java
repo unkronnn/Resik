@@ -18,12 +18,12 @@ public class Penjemputan {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "saldoDompet", "poinReward", "nip", "wajibGantiPassword", "username", "googleTerhubung", "tanpaPassword", "resetDimintaAt", "latitude", "longitude", "createdAt", "updatedAt"})
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "petugas_id")
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "saldoDompet", "poinReward", "nip", "wajibGantiPassword", "username", "googleTerhubung", "tanpaPassword", "resetDimintaAt", "latitude", "longitude", "createdAt", "updatedAt", "email", "alamat"})
     private User petugas;
 
     @Column(name = "tanggal_jemput", nullable = false)
@@ -53,6 +53,74 @@ public class Penjemputan {
     @OneToOne(mappedBy = "penjemputan", cascade = CascadeType.ALL)
     @JsonIgnoreProperties({"penjemputan", "hibernateLazyInitializer", "handler"})
     private Transaksi transaksi;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lokasi_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "rekening", "komisiPersen", "kapasitasHarian", "pengelola", "createdAt", "updatedAt"})
+    private LokasiBankSampah lokasi;
+
+    @Column(name = "foto_id")
+    private java.util.UUID fotoId;
+
+    @Column(name = "foto_bukti_id")
+    private java.util.UUID fotoBuktiId;
+
+    /** Dua petugas yang menimbang bersamaan: yang kedua ditolak, saldo tidak dipotong dua kali. */
+    @Version
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "versi", nullable = false)
+    private Long versi;
+
+    /** SESUAI atau KEBERATAN; null selama warga belum memeriksa hasil timbang. */
+    private String konfirmasi;
+
+    @Column(name = "konfirmasi_at")
+    private LocalDateTime konfirmasiAt;
+
+    private Integer nilai;
+    private String ulasan;
+    private String tanggapan;
+
+    /** JEMPUT atau LANGSUNG (warga datang sendiri ke unit). */
+    @Column(nullable = false)
+    private String jenis = "JEMPUT";
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "kunci_setoran", unique = true)
+    private String kunciSetoran;
+
+    @Column(name = "jadwal_rutin_id")
+    private Long jadwalRutinId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "pengingat_at")
+    private LocalDateTime pengingatAt;
+
+    public String getKonfirmasi() { return konfirmasi; }
+    public void setKonfirmasi(String konfirmasi) { this.konfirmasi = konfirmasi; }
+    public LocalDateTime getKonfirmasiAt() { return konfirmasiAt; }
+    public void setKonfirmasiAt(LocalDateTime konfirmasiAt) { this.konfirmasiAt = konfirmasiAt; }
+    public Integer getNilai() { return nilai; }
+    public void setNilai(Integer nilai) { this.nilai = nilai; }
+    public String getUlasan() { return ulasan; }
+    public void setUlasan(String ulasan) { this.ulasan = ulasan; }
+    public String getTanggapan() { return tanggapan; }
+    public void setTanggapan(String tanggapan) { this.tanggapan = tanggapan; }
+    public String getJenis() { return jenis; }
+    public void setJenis(String jenis) { this.jenis = jenis; }
+    public String getKunciSetoran() { return kunciSetoran; }
+    public void setKunciSetoran(String kunciSetoran) { this.kunciSetoran = kunciSetoran; }
+    public Long getJadwalRutinId() { return jadwalRutinId; }
+    public void setJadwalRutinId(Long jadwalRutinId) { this.jadwalRutinId = jadwalRutinId; }
+    public LocalDateTime getPengingatAt() { return pengingatAt; }
+    public void setPengingatAt(LocalDateTime pengingatAt) { this.pengingatAt = pengingatAt; }
+
+    public LokasiBankSampah getLokasi() { return lokasi; }
+    public void setLokasi(LokasiBankSampah lokasi) { this.lokasi = lokasi; }
+    public java.util.UUID getFotoId() { return fotoId; }
+    public void setFotoId(java.util.UUID fotoId) { this.fotoId = fotoId; }
+    public java.util.UUID getFotoBuktiId() { return fotoBuktiId; }
+    public void setFotoBuktiId(java.util.UUID fotoBuktiId) { this.fotoBuktiId = fotoBuktiId; }
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
