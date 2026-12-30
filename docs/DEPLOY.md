@@ -4,7 +4,14 @@ Server membaca rahasianya dari berkas `.env` di `/opt/resik`. Berkas ini tidak p
 
 ## Memperbarui server yang sudah berjalan
 
-Lakukan ini **sebelum** push ke `main`, karena push ke `main` langsung memicu deploy.
+Cara termudah: login ke server, lalu jalankan skrip di bawah. Skrip mencadangkan database, mencoba migrasi di salinannya, membuat `.env`, lalu mengganti versi. Bila gagal, versi dan data lama dikembalikan.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/unkronnn/Resik/main/scripts/perbarui-server.sh -o /tmp/perbarui-resik.sh
+sudo bash /tmp/perbarui-resik.sh
+```
+
+Bila ingin mengerjakannya sendiri, lakukan langkah ini **sebelum** push ke `main`, karena push ke `main` langsung memicu deploy.
 
 1. Cadangkan database. Migrasi V5 sampai V8 mengubah skema. Sejak V7 biaya setoran **dipotong** dari saldo warga, jadi periksa dulu biaya per kg di Jenis sampah dan isi rekening tujuan di halaman Dompet setelah deploy.
    ```bash
