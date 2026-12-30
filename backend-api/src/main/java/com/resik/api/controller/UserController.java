@@ -35,6 +35,8 @@ public class UserController {
         response.put("poinReward", user.getPoinReward());
         response.put("alamat", user.getAlamat());
         response.put("noTelp", user.getNoTelp());
+        response.put("fotoId", user.getFotoId());
+        response.put("wajibGantiPassword", user.isWajibGantiPassword());
         return ResponseEntity.ok(response);
     }
 
@@ -44,8 +46,20 @@ public class UserController {
         return transaksiRepo.findByPenjemputanUserId(userId);
     }
 
+    /** Untuk staf. Data sensitif lengkap hanya tersedia bagi admin. */
     @GetMapping("/all")
-    public List<User> getAllUsers() {
-        return userRepo.findAll();
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
+    public List<?> getAllUsers(Authentication auth) {
+        List<User> users = userRepo.findAll(org.springframework.data.domain.Sort.by("id"));
+        if (com.resik.api.security.Akses.admin(auth)) return users;
+        return users.stream().filter(User::isAktif).map(u -> {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", u.getId());
+            m.put("nama", u.getNama());
+            m.put("role", u.getRole());
+            m.put("noTelp", u.getNoTelp());
+            m.put("alamat", u.getAlamat());
+            return m;
+        }).toList();
     }
 }

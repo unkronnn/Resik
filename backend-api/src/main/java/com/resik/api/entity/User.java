@@ -60,6 +60,59 @@ public abstract class User {
         updatedAt = LocalDateTime.now();
     }
 
+    @Column(name = "is_active", nullable = false)
+    private boolean aktif = true;
+
+    @Column(name = "wajib_ganti_password", nullable = false)
+    private boolean wajibGantiPassword = false;
+
+    /** Dinaikkan saat password berubah agar semua token lama langsung tidak berlaku. */
+    @JsonIgnore
+    @Column(name = "versi_token", nullable = false)
+    private int versiToken = 0;
+
+    @Column(name = "reset_diminta_at")
+    private LocalDateTime resetDimintaAt;
+
+    @Column(name = "foto_id")
+    private java.util.UUID fotoId;
+
+    @Column(length = 30, unique = true)
+    private String username;
+
+    /** Nomor telepon dalam bentuk 62xxx untuk login; kosong bila nomornya dipakai akun lain. */
+    @JsonIgnore
+    @Column(name = "telp_login", length = 20, unique = true)
+    private String telpLogin;
+
+    @JsonIgnore
+    @Column(name = "google_sub", length = 64, unique = true)
+    private String googleSub;
+
+    @Column(name = "tanpa_password", nullable = false)
+    private boolean tanpaPassword = false;
+
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+    public String getTelpLogin() { return telpLogin; }
+    public void setTelpLogin(String telpLogin) { this.telpLogin = telpLogin; }
+    public String getGoogleSub() { return googleSub; }
+    public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
+    public boolean isGoogleTerhubung() { return googleSub != null; }
+    public boolean isTanpaPassword() { return tanpaPassword; }
+    public void setTanpaPassword(boolean tanpaPassword) { this.tanpaPassword = tanpaPassword; }
+
+    public boolean isAktif() { return aktif; }
+    public void setAktif(boolean aktif) { this.aktif = aktif; }
+    public boolean isWajibGantiPassword() { return wajibGantiPassword; }
+    public void setWajibGantiPassword(boolean wajibGantiPassword) { this.wajibGantiPassword = wajibGantiPassword; }
+    public int getVersiToken() { return versiToken; }
+    public void setVersiToken(int versiToken) { this.versiToken = versiToken; }
+    public LocalDateTime getResetDimintaAt() { return resetDimintaAt; }
+    public void setResetDimintaAt(LocalDateTime resetDimintaAt) { this.resetDimintaAt = resetDimintaAt; }
+    public java.util.UUID getFotoId() { return fotoId; }
+    public void setFotoId(java.util.UUID fotoId) { this.fotoId = fotoId; }
+
     public abstract String getRole();
 
     public Long getId() { return id; }
