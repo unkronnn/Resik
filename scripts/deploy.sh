@@ -19,7 +19,7 @@ else
 fi
 
 # Install docker-compose if not present
-if ! command -v docker compose &> /dev/null; then
+if ! docker compose version &> /dev/null; then
     echo "[2/6] Installing Docker Compose plugin..."
     apt-get update -qq && apt-get install -y -qq docker-compose-plugin
 else
@@ -37,10 +37,22 @@ else
     cd "$APP_DIR"
 fi
 
+# Rahasia dibuat acak untuk pemasangan baru, tidak pernah ditimpa
+if [ ! -f .env ]; then
+    if docker volume ls -q | grep -q "resik_pgdata$"; then
+        echo "Database lama ditemukan tetapi .env belum ada."
+        echo "Ikuti bagian \"Memperbarui server yang sudah berjalan\" di docs/DEPLOY.md."
+        exit 1
+    fi
+    umask 077
+    printf "DB_PASSWORD=%s\nJWT_SECRET=%s\n" "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env
+    echo "Berkas .env dibuat dengan rahasia acak."
+fi
+
 # Build and start
 echo "[4/6] Building and starting containers..."
-docker compose down 2>/dev/null || true
-docker compose build --no-cache
+docker compose config --quiet
+docker compose build
 docker compose up -d
 
 # Wait for health
@@ -54,9 +66,8 @@ if curl -s http://localhost:8081/api/sampah | grep -q "id"; then
     echo "============================================"
     echo "  DEPLOYMENT BERHASIL!"
     echo "============================================"
-    echo "  API: http://43.157.243.87:8081/api"
-    echo "  Sampah endpoint: http://43.157.243.87:8081/api/sampah"
-    echo "  PostgreSQL: localhost:5433 (db: resik, user: resik)"
+    echo "  API: port 8081, jalur /api"
+    echo "  PostgreSQL: localhost:5433, hanya dari dalam server"
     echo "============================================"
 else
     echo "  Waiting for API..."

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:16-alpine
@@ -7,11 +5,12 @@ services:
     environment:
       POSTGRES_DB: resik
       POSTGRES_USER: resik
-      POSTGRES_PASSWORD: resik_secret_2026
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di file .env}
     volumes:
       - resik_pgdata:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
+      # Hanya bisa diakses dari dalam server, tidak dari internet
+      - "127.0.0.1:5433:5432"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U resik"]
@@ -30,13 +29,65 @@ services:
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/resik
       DATABASE_USER: resik
-      DATABASE_PASSWORD: resik_secret_2026
-      JWT_SECRET: resik-production-jwt-secret-key-256bits-very-long-secure!!
+      DATABASE_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di file .env}
+      JWT_SECRET: ${JWT_SECRET:?Isi JWT_SECRET di file .env}
       PORT: 8080
-      SPRING_DDL_AUTO: update
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      FORWARD_HEADERS: ${FORWARD_HEADERS:-none}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      KONTAK: ${KONTAK:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_SIGNATURE_KEY: ${MIDTRANS_SIGNATURE_KEY:-}
+      MIDTRANS_PRODUCTION: ${MIDTRANS_PRODUCTION:-false}
     ports:
-      - "8081:8080"
+      # Setelah HTTPS aktif, isi API_BIND=127.0.0.1 supaya port ini tertutup dari internet
+      - "${API_BIND:-0.0.0.0}:8081:8080"
+    restart: unless-stopped
+
+  # Menyala hanya bila COMPOSE_PROFILES=https di .env. Sertifikat diurus Caddy sendiri.
+  caddy:
+    image: caddy:2-alpine
+    container_name: resik_caddy
+    profiles: ["https"]
+    depends_on:
+      - api
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  # Cadangan database tiap hari ke folder ./cadangan
+  cadangan:
+    image: postgres:16-alpine
+    container_name: resik_cadangan
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: resik
+      PGDATABASE: resik
+      PGPASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di file .env}
+      SIMPAN_HARI: ${CADANGAN_HARI:-14}
+      TZ: Asia/Jakarta
+    volumes:
+      - ./cadangan:/cadangan
+      - ./scripts/cadangkan.sh:/cadangkan.sh:ro
+    entrypoint: ["sh", "/cadangkan.sh"]
+    command: ["harian"]
     restart: unless-stopped
 
 volumes:
   resik_pgdata:
+  caddy_data:
+  caddy_config:

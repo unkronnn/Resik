@@ -7,5 +7,7 @@ RUN mvn clean package -DskipTests
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 COPY --from=builder /app/target/*.jar app.jar
+RUN useradd --system --no-create-home resik
+USER resik
 EXPOSE 8080
 CMD ["java", "-jar", "app.jar"]
