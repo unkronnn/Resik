@@ -36,6 +36,10 @@ public class EdukasiService {
         if (artikel.getKategori() == null || artikel.getKategori().isBlank()) {
             artikel.setKategori("ORGANIK");
         }
+        if (artikel.getKonten() == null || artikel.getKonten().isBlank()) {
+            throw new IllegalArgumentException("Isi artikel wajib diisi");
+        }
+        artikel.setId(null);
         ArtikelEdukasi saved = repo.save(artikel);
         auditLogService.record("Admin", "CREATE_EDUKASI", "Buat artikel edukasi: " + saved.getJudul());
         return saved;
