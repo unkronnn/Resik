@@ -1,5 +1,10 @@
 server:
   port: ${PORT:8080}
+  # Isi "native" hanya bila server berada di belakang Caddy. Tanpa proxy, header ini bisa dipalsukan pengunjung.
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+  error:
+    include-message: never
+    include-stacktrace: never
 
 spring:
   datasource:
@@ -9,17 +14,44 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 jwt:
-  secret: ${JWT_SECRET:resik-secret-key-please-change-in-production-at-least-256-bits-long!!}
-  expiration: 86400000
+  # Wajib diisi, minimal 32 karakter acak. Tanpa ini server menolak menyala.
+  secret: ${JWT_SECRET:}
+  expiration: ${JWT_EXPIRATION_MS:86400000}
 
 cors:
-  allowed-origins: "*"
+  # Hanya untuk klien web. Aplikasi Android & Desktop tidak butuh CORS. Pisahkan dengan koma.
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+resik:
+  # Opsional: membuat / memulihkan akun admin pertama saat server menyala.
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+
+  # Alamat HTTPS publik, misalnya https://api.contoh.id. Dipakai Midtrans untuk mengirim kabar pembayaran.
+  url-publik: ${PUBLIC_URL:}
+  # Kontak yang tampil di halaman privasi dan hapus akun.
+  kontak: ${KONTAK:}
+
+  # Kosong berarti tombol "Masuk dengan Google" tidak ditampilkan.
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
+  # Kosong berarti pilihan bayar online tidak ditampilkan. Kunci diambil dari dashboard Midtrans, menu Settings > Access Keys.
+  midtrans:
+    server-key: ${MIDTRANS_SERVER_KEY:}
+    # Signature Secret Key. Boleh dua kunci dipisah koma saat rotasi.
+    signature-key: ${MIDTRANS_SIGNATURE_KEY:}
+    production: ${MIDTRANS_PRODUCTION:false}
+    # Kartu kredit dan paylater sengaja tidak dipakai: saldo bisa ditarik lagi, jadi rawan gesek tunai dan sengketa.
+    metode: ${MIDTRANS_METODE:other_qris,gopay,shopeepay,ovo,dana,bca_va,bni_va,bri_va,permata_va,cimb_va,danamon_va,bsi_va,echannel,alfamart,indomaret}
