@@ -5,6 +5,8 @@ import com.resik.api.entity.DompetTransaksi;
 import com.resik.api.entity.Masyarakat;
 import com.resik.api.repository.DompetDigitalRepository;
 import com.resik.api.repository.DompetTransaksiRepository;
+import com.resik.api.repository.NotifikasiRepository;
+import com.resik.api.repository.PengaturanRepository;
 import com.resik.api.repository.TransaksiRepository;
 import com.resik.api.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,13 +30,15 @@ class DompetServiceTest {
     @Mock private DompetDigitalRepository dompetRepo;
     @Mock private DompetTransaksiRepository dompetTrxRepo;
     @Mock private TransaksiRepository transaksiRepo;
+    @Mock private NotifikasiRepository notifRepo;
+    @Mock private PengaturanRepository pengaturanRepo;
     @Mock private AuditLogService auditLogService;
 
     private DompetService service;
 
     @BeforeEach
     void setUp() {
-        service = new DompetService(userRepo, dompetRepo, dompetTrxRepo, transaksiRepo, auditLogService);
+        service = new DompetService(userRepo, dompetRepo, dompetTrxRepo, transaksiRepo, notifRepo, pengaturanRepo, auditLogService);
     }
 
     @Test

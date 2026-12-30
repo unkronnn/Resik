@@ -70,7 +70,7 @@ class AuthServiceTest {
         when(userRepository.findByEmail("admin2@resik.id")).thenReturn(Optional.of(admin));
         when(passwordEncoder.matches("admin123", "$2a$10$hashed")).thenReturn(true);
         when(passwordEncoder.matches("salah", "$2a$10$hashed")).thenReturn(false);
-        when(jwtUtil.generateToken(1L, "admin2@resik.id", "ADMIN")).thenReturn("jwt-token");
+        when(jwtUtil.generateToken(1L, "admin2@resik.id", "ADMIN", 0)).thenReturn("jwt-token");
 
         AuthResponse ok = service.login(new LoginRequest("admin2@resik.id", "admin123"));
         assertEquals("jwt-token", ok.token());

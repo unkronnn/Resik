@@ -31,6 +31,7 @@ class PenjemputanServiceTest {
     @Mock private NotifikasiRepository notifRepo;
     @Mock private DompetService dompetService;
     @Mock private AuditLogService auditLogService;
+    @Mock private LokasiService lokasiService;
 
     private PenjemputanService service;
 
@@ -38,12 +39,12 @@ class PenjemputanServiceTest {
     void setUp() {
         service = new PenjemputanService(
                 penjemputanRepo, detailRepo, sampahRepo, userRepo,
-                transaksiRepo, notifRepo, dompetService, auditLogService
+                transaksiRepo, notifRepo, dompetService, auditLogService, lokasiService
         );
     }
 
     @Test
-    void timbangSampah_berhasilKreditSaldoPoinDanCatatLedger() {
+    void timbangSampah_memotongSaldoMenambahPoinDanCatatLedger() {
         Masyarakat warga = new Masyarakat();
         warga.setId(10L);
         warga.setNama("Budi");
@@ -81,9 +82,10 @@ class PenjemputanServiceTest {
         assertEquals(0, new BigDecimal("10000.0").compareTo(trx.getTotalHarga()));
         assertEquals(Transaksi.TransaksiStatus.BERHASIL, trx.getStatus());
         assertEquals(Penjemputan.PenjemputanStatus.SELESAI, p.getStatus());
-        assertEquals(0, new BigDecimal("15000.0").compareTo(warga.getSaldoDompet()));
+        assertEquals(0, new BigDecimal("-5000.0").compareTo(warga.getSaldoDompet()), "kekurangan dicatat minus");
+        assertTrue(trx.isDitagih());
         assertEquals(15, warga.getPoinReward());
-        verify(dompetService).recordSetoranCredit(eq(warga), any(BigDecimal.class), eq(trx), contains("#1"));
+        verify(dompetService).recordBiaya(eq(warga), any(BigDecimal.class), eq(trx), contains("#1"));
         verify(notifRepo).save(any(Notifikasi.class));
     }
 
@@ -147,13 +149,13 @@ class PenjemputanServiceTest {
         Transaksi trx = service.timbangSampah(req);
 
         assertEquals(0, new BigDecimal("17000.0").compareTo(trx.getTotalHarga()));
-        assertEquals(0, new BigDecimal("18000.0").compareTo(warga.getSaldoDompet()));
+        assertEquals(0, new BigDecimal("-16000.0").compareTo(warga.getSaldoDompet()));
         assertEquals(19, warga.getPoinReward());
         verify(detailRepo, times(3)).save(any(DetailPenjemputan.class));
     }
 
     @Test
-    void timbangSampah_exceptionDiTengahLoopMencegahTransaksiDanKreditSaldo() {
+    void timbangSampah_exceptionDiTengahLoopMencegahTransaksiDanPotongSaldo() {
         Masyarakat warga = new Masyarakat();
         warga.setId(10L);
         warga.setSaldoDompet(new BigDecimal("5000"));
@@ -183,12 +185,12 @@ class PenjemputanServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.timbangSampah(req));
         verify(transaksiRepo, never()).save(any());
         verify(userRepo, never()).save(any());
-        verify(dompetService, never()).recordSetoranCredit(any(), any(), any(), any());
+        verify(dompetService, never()).recordBiaya(any(), any(), any(), any());
         assertEquals(0, new BigDecimal("5000").compareTo(warga.getSaldoDompet()));
     }
 
     @Test
-    void timbangSampah_menolakDoubleCreditJikaSudahSelesai() {
+    void timbangSampah_menolakTagihanGandaJikaSudahSelesai() {
         Penjemputan p = new Penjemputan();
         p.setId(2L);
         p.setStatus(Penjemputan.PenjemputanStatus.SELESAI);
@@ -297,7 +299,7 @@ class PenjemputanServiceTest {
         Transaksi trx = service.timbangSampah(req);
 
         assertEquals(0, new BigDecimal("300.0").compareTo(trx.getTotalHarga()));
-        assertEquals(0, new BigDecimal("300.0").compareTo(warga.getSaldoDompet()));
+        assertEquals(0, new BigDecimal("-300.0").compareTo(warga.getSaldoDompet()));
     }
 
     @Test
@@ -321,7 +323,7 @@ class PenjemputanServiceTest {
     }
 
     @Test
-    void batalkanTransaksi_membalikSaldoPoinDanStatus() {
+    void batalkanTransaksi_lamaMenarikKembaliSaldoPoinDanStatus() {
         Masyarakat warga = new Masyarakat();
         warga.setId(10L);
         warga.setNama("Siti");
@@ -351,6 +353,33 @@ class PenjemputanServiceTest {
         assertEquals(13, warga.getPoinReward());
         verify(dompetService).recordReversal(eq(warga), eq(new BigDecimal("12000")), eq(trx), contains("#5"));
         verify(auditLogService).record(eq("admin@resik.id"), eq("VOID"), contains("#5"));
+    }
+
+    @Test
+    void batalkanTransaksi_mengembalikanBiayaSetoranBaru() {
+        Masyarakat warga = new Masyarakat();
+        warga.setId(10L);
+        warga.setSaldoDompet(new BigDecimal("-2000"));
+        warga.setPoinReward(12);
+        Transaksi trx = new Transaksi();
+        trx.setTotalHarga(new BigDecimal("12000"));
+        trx.setStatus(Transaksi.TransaksiStatus.BERHASIL);
+        trx.setDitagih(true);
+        Penjemputan p = new Penjemputan();
+        p.setId(5L);
+        p.setUser(warga);
+        p.setStatus(Penjemputan.PenjemputanStatus.SELESAI);
+        p.setTransaksi(trx);
+        when(penjemputanRepo.findById(5L)).thenReturn(Optional.of(p));
+        when(userRepo.findByIdForUpdate(10L)).thenReturn(Optional.of(warga));
+        when(penjemputanRepo.save(any(Penjemputan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.batalkanTransaksi(5L, "admin@resik.id");
+
+        assertEquals(0, new BigDecimal("10000").compareTo(warga.getSaldoDompet()));
+        assertEquals(0, warga.getPoinReward());
+        verify(dompetService).recordKredit(eq(warga), eq(new BigDecimal("12000")), eq(trx), contains("#5"));
+        verify(dompetService, never()).recordReversal(any(), any(), any(), any());
     }
 
     @Test

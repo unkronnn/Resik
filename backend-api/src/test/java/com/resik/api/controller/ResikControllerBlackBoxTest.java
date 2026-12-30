@@ -33,17 +33,19 @@ class ResikControllerBlackBoxTest {
     @Mock private SampahService sampahService;
     @Mock private LaporanService laporanService;
     @Mock private AuthService authService;
+    @Mock private com.resik.api.service.AkunService akunService;
+    @Mock private com.resik.api.service.BerkasService berkasService;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new PenjemputanController(penjemputanService),
-                        new DompetController(dompetService),
+                        new PenjemputanController(penjemputanService, berkasService),
+                        new DompetController(dompetService, null, null, null, new com.resik.api.security.PembatasPercobaan()),
                         new SampahController(sampahService),
                         new LaporanController(laporanService),
-                        new AuthController(authService)
+                        new AuthController(authService, akunService, new com.resik.api.security.PembatasPercobaan(), new com.resik.api.service.AkunGoogle("", "http://localhost"))
                 )
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
