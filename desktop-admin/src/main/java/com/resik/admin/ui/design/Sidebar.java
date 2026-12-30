@@ -1,357 +1,213 @@
 package com.resik.admin.ui.design;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.util.Duration;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.Node;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
+import java.util.function.Consumer;
 
-/**
- * Docked collapsible navigation rail featuring a horizontal ProfileHero, pill nav
- * items with live count badges or emerald active dot, compact telemetry footer,
- * and automatic/manual 240px / 68px collapse.
- */
+/** Navigasi samping: penanda menu aktif bergeser, dan lebarnya menciut dengan halus. */
 public final class Sidebar extends VBox {
 
-    public static final double EXPANDED_WIDTH = 240;
-    public static final double COLLAPSED_WIDTH = 68;
+    private static final double LEBAR = 240, CIUT = 78;
 
-    private final VBox items = new VBox(2);
-    private final Map<String, NavItem> entries = new LinkedHashMap<>();
-    private final List<Label> sectionLabels = new ArrayList<>();
+    private final VBox daftar = new VBox(2);
+    private final Region penanda = new Region();
+    private final ScrollPane gulir;
+    private final Map<String, Item> item = new LinkedHashMap<>();
+    private final List<Label> bagian = new ArrayList<>();
+    private final Consumer<String> navigasi;
+    private final Label nama = new Label();
+    private final Label peran = new Label();
+    private final HBox profil;
+    private final Item tombolCiut;
+    private Timeline geseran;
+    private String aktif;
+    private boolean ciut;
+    private Boolean pilihanPengguna;
 
-    private final HBox profileHero = new HBox(12);
-    private final StackPane avatarTile = new StackPane();
-    private final Label avatarInitial = new Label("A");
-    private final VBox profileMeta = new VBox(5);
-    private final Label profileName = new Label("Administrator");
-    private final Label profileHandle = new Label("#01");
-    private final Label profileRolePill = new Label("Admin");
-
-    private final VBox footerBox = new VBox(4);
-    private final VBox telemetryBox = new VBox(4);
-    private final Label serverVal = new Label("Online · VPS");
-    private final Label pickupCountVal = new Label("0");
-    private final Label userCountVal = new Label("0");
-    private final NavItem logoutItem;
-    private final NavItem collapseItem;
-
-    private String activeId;
-    private boolean collapsed = false;
-    private boolean userCollapsedPreference = false;
-    private Runnable onProfileClick;
-    private Runnable onLogoutClick;
-
-    public Sidebar() {
-        super(6);
-        setPrefWidth(EXPANDED_WIDTH);
-        setMinWidth(EXPANDED_WIDTH);
-        setMaxWidth(EXPANDED_WIDTH);
+    public Sidebar(String namaPengguna, String teksPeran, Consumer<String> navigasi, Runnable keluar) {
+        super(8);
+        this.navigasi = navigasi;
         getStyleClass().add("sidebar-docked");
-        setPadding(new Insets(14, 10, 12, 10));
+        setPadding(new Insets(18, 10, 24, 22));
+        setMinWidth(LEBAR); setPrefWidth(LEBAR); setMaxWidth(LEBAR);
 
-        buildProfileHero();
-        getChildren().add(profileHero);
+        nama.setText(namaPengguna);
+        nama.getStyleClass().add("profile-name");
+        nama.setStyle("-fx-font-size: 14px;");
+        peran.setText(teksPeran);
+        peran.getStyleClass().add("sidebar-meta-key");
+        profil = new HBox(11, Ui.avatar(namaPengguna, 38), new VBox(1, nama, peran));
+        profil.setAlignment(Pos.CENTER_LEFT);
+        profil.setPadding(new Insets(10, 4, 0, 4));
 
-        items.setPadding(new Insets(2, 0, 6, 0));
-        ScrollPane navScroll = Ui.scroll(items);
-        navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        VBox.setVgrow(navScroll, Priority.ALWAYS);
-        getChildren().add(navScroll);
+        penanda.getStyleClass().add("nav-penanda");
+        penanda.setManaged(false);
+        penanda.setMouseTransparent(true);
+        penanda.setOpacity(0);
+        Pane alas = new Pane(penanda);
+        alas.setMouseTransparent(true);
+        StackPane tumpuk = new StackPane(alas, daftar);
+        tumpuk.setAlignment(Pos.TOP_LEFT);
+        gulir = Ui.scroll(tumpuk);
+        VBox.setVgrow(gulir, Priority.ALWAYS);
 
-        // Footer: compact telemetry summary + Sign Out + Collapse toggle
-        footerBox.getStyleClass().add("sidebar-footer");
-        footerBox.setPadding(new Insets(10, 0, 0, 0));
-
-        HBox row1 = new HBox();
-        row1.setAlignment(Pos.CENTER_LEFT);
-        row1.setPadding(new Insets(2, 10, 0, 10));
-        Label srvLbl = new Label("Server");
-        srvLbl.getStyleClass().add("sidebar-meta-key");
-        Region sp1 = Ui.spacer();
-        serverVal.getStyleClass().add("sidebar-meta-online");
-        row1.getChildren().addAll(srvLbl, sp1, serverVal);
-
-        HBox row2 = new HBox(10);
-        row2.setAlignment(Pos.CENTER_LEFT);
-        row2.setPadding(new Insets(2, 10, 6, 10));
-        Label pKey = new Label("Setoran");
-        pKey.getStyleClass().add("sidebar-meta-key");
-        pickupCountVal.getStyleClass().add("sidebar-meta-val");
-        HBox pPair = new HBox(5, pKey, pickupCountVal);
-        pPair.setAlignment(Pos.CENTER_LEFT);
-
-        Region sp2 = Ui.spacer();
-
-        Label uKey = new Label("User");
-        uKey.getStyleClass().add("sidebar-meta-key");
-        userCountVal.getStyleClass().add("sidebar-meta-val");
-        HBox uPair = new HBox(5, uKey, userCountVal);
-        uPair.setAlignment(Pos.CENTER_LEFT);
-
-        row2.getChildren().addAll(pPair, sp2, uPair);
-        telemetryBox.getChildren().addAll(row1, row2);
-
-        logoutItem = new NavItem("Keluar", Icon.LOGOUT, false);
-        logoutItem.getStyleClass().add("nav-item-logout");
-        logoutItem.setOnMouseClicked(e -> {
-            if (onLogoutClick != null) onLogoutClick.run();
-        });
-
-        collapseItem = new NavItem("Ciutkan", Icon.SIDEBAR, false);
-        collapseItem.setOnMouseClicked(e -> {
-            userCollapsedPreference = !collapsed;
-            setCollapsed(!collapsed);
-        });
-
-        footerBox.getChildren().addAll(telemetryBox, logoutItem, collapseItem);
-        getChildren().add(footerBox);
+        Item keluarItem = new Item("Keluar", Icon.LOGOUT, keluar);
+        keluarItem.getStyleClass().add("nav-item-logout");
+        tombolCiut = new Item("Ciutkan menu", Icon.SIDEBAR, () -> { pilihanPengguna = !ciut; setCiut(!ciut); });
+        VBox bawah = new VBox(2, tombolCiut, keluarItem);
+        bawah.getStyleClass().add("sidebar-footer");
+        bawah.setPadding(new Insets(8, 0, 0, 0));
+        item.put("_ciut", tombolCiut);
+        item.put("_keluar", keluarItem);
+        getChildren().addAll(gulir, bawah, profil);
+        daftar.heightProperty().addListener((o, a, b) -> Platform.runLater(() -> geserPenanda(false)));
+        daftar.widthProperty().addListener((o, a, b) -> geserPenanda(false));
     }
 
-    private void buildProfileHero() {
-        profileHero.setAlignment(Pos.CENTER_LEFT);
-        profileHero.setPadding(new Insets(4, 6, 12, 6));
-        profileHero.getStyleClass().add("profile-hero");
-        profileHero.setOnMouseClicked(e -> {
-            if (onProfileClick != null) onProfileClick.run();
-        });
-
-        avatarTile.setMinSize(46, 46);
-        avatarTile.setPrefSize(46, 46);
-        avatarTile.setMaxSize(46, 46);
-        avatarTile.getStyleClass().add("profile-avatar-tile");
-        avatarInitial.setStyle("-fx-font-size: 17px; -fx-font-weight: 800; -fx-text-fill: #FFFFFF;");
-        avatarTile.getChildren().add(avatarInitial);
-
-        profileName.getStyleClass().add("profile-name");
-        profileName.setMinWidth(0);
-        profileName.setMaxWidth(Double.MAX_VALUE);
-
-        profileHandle.getStyleClass().add("profile-handle");
-        profileRolePill.getStyleClass().add("role-pill-admin");
-
-        HBox subRow = new HBox(7, profileHandle, profileRolePill);
-        subRow.setAlignment(Pos.CENTER_LEFT);
-
-        profileMeta.setMinWidth(0);
-        HBox.setHgrow(profileMeta, Priority.ALWAYS);
-        profileMeta.getChildren().addAll(profileName, subRow);
-
-        profileHero.getChildren().addAll(avatarTile, profileMeta);
-        Tooltip.install(profileHero, new Tooltip("Buka Profil Akun"));
+    public void tambahBagian(String teks) {
+        Label l = new Label(teks);
+        l.getStyleClass().add("nav-section");
+        bagian.add(l);
+        daftar.getChildren().add(l);
     }
 
-    public void setProfile(String name, String role) {
-        setProfile(name, role, null);
+    public void tambah(String id, String teks, Icon ikon) {
+        Item i = new Item(teks, ikon, () -> navigasi.accept(id));
+        item.put(id, i);
+        daftar.getChildren().add(i);
     }
 
-    public void setProfile(String name, String role, Long userId) {
-        String safeName = (name == null || name.isBlank()) ? "Administrator" : name.trim();
-        String safeRole = (role == null || role.isBlank()) ? "ADMIN" : role.trim().toUpperCase();
-        boolean isBank = "BANK_SAMPAH".equals(safeRole) || "PETUGAS".equals(safeRole);
+    public void setNama(String teks) { nama.setText(teks); }
 
-        profileName.setText(safeName);
-        avatarInitial.setText(Ui.initials(safeName));
-        profileHandle.setText(userId != null ? String.format("#%02d", userId) : "#01");
-        profileRolePill.setText(isBank ? "Bank Sampah" : "Admin");
-        profileRolePill.getStyleClass().removeAll("role-pill-admin", "role-pill-bank");
-        profileRolePill.getStyleClass().add(isBank ? "role-pill-bank" : "role-pill-admin");
+    public void setLencana(String id, int jumlah) {
+        Item i = item.get(id);
+        if (i != null) i.setLencana(jumlah);
     }
 
-    public void setOnProfileClick(Runnable handler) {
-        this.onProfileClick = handler;
+    public void pilih(String id) {
+        aktif = id;
+        item.forEach((k, v) -> v.setAktif(k.equals(id)));
+        geserPenanda(true);
     }
 
-    public void setOnLogoutClick(Runnable handler) {
-        this.onLogoutClick = handler;
-    }
-
-    public void addSection(String title) {
-        Label label = new Label(title);
-        label.getStyleClass().add("nav-section");
-        label.setMaxWidth(Double.MAX_VALUE);
-        sectionLabels.add(label);
-        items.getChildren().add(label);
-    }
-
-    public void addItem(String id, String label, Icon icon, Runnable onSelect) {
-        NavItem item = new NavItem(label, icon, true);
-        item.setOnMouseClicked(event -> {
-            select(id);
-            onSelect.run();
-        });
-        entries.put(id, item);
-        items.getChildren().add(item);
-    }
-
-    /** Sets or clears a right-side counter pill badge on a nav entry. */
-    public void setBadge(String id, String text, boolean accent) {
-        NavItem item = entries.get(id);
-        if (item != null) item.setBadge(text, accent);
-    }
-
-    public void select(String id) {
-        activeId = id;
-        entries.forEach((key, item) -> item.setActive(key.equals(id)));
-    }
-
-    public String activeId() {
-        return activeId;
-    }
-
-    public void setStatus(String text, boolean online) {
-        serverVal.setText(text == null ? "" : text);
-        serverVal.getStyleClass().removeAll("sidebar-meta-online", "sidebar-meta-val");
-        serverVal.getStyleClass().add(online ? "sidebar-meta-online" : "sidebar-meta-val");
-    }
-
-    public void setTelemetryCounts(int pickups, int users) {
-        pickupCountVal.setText(String.valueOf(pickups));
-        userCountVal.setText(String.valueOf(users));
-    }
-
-    public boolean isCollapsed() {
-        return collapsed;
-    }
-
-    public boolean isUserCollapsedPreference() {
-        return userCollapsedPreference;
-    }
-
-    public void setCollapsed(boolean collapse) {
-        if (this.collapsed == collapse) return;
-        this.collapsed = collapse;
-
-        double targetW = collapse ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
-        setPrefWidth(targetW);
-        setMinWidth(targetW);
-        setMaxWidth(targetW);
-
-        profileMeta.setVisible(!collapse);
-        profileMeta.setManaged(!collapse);
-        profileHero.setAlignment(collapse ? Pos.CENTER : Pos.CENTER_LEFT);
-        profileHero.setPadding(collapse ? new Insets(4, 0, 12, 0) : new Insets(4, 6, 12, 6));
-        double avSize = collapse ? 38 : 46;
-        avatarTile.setMinSize(avSize, avSize);
-        avatarTile.setPrefSize(avSize, avSize);
-        avatarTile.setMaxSize(avSize, avSize);
-
-        for (Label sec : sectionLabels) {
-            sec.setVisible(!collapse);
-            sec.setManaged(!collapse);
+    private void geserPenanda(boolean animasi) {
+        Item i = item.get(aktif);
+        if (i == null || i.getHeight() <= 0) return;
+        penanda.resize(i.getWidth(), i.getHeight());
+        penanda.setLayoutX(i.getLayoutX());
+        perlihatkan(i);
+        // Geseran lama menuju posisi lama; tanpa dihentikan ia menimpa posisi baru setelah menu berubah ukuran.
+        if (geseran != null) geseran.stop();
+        if (animasi && !Gerak.dikurangi() && penanda.getOpacity() > 0) {
+            geseran = new Timeline(new KeyFrame(Duration.millis(560), new KeyValue(penanda.layoutYProperty(), i.getLayoutY(), Gerak.PEGAS)));
+            geseran.play();
+        } else {
+            penanda.setLayoutY(i.getLayoutY());
+            penanda.setOpacity(1);
         }
-
-        telemetryBox.setVisible(!collapse);
-        telemetryBox.setManaged(!collapse);
-
-        items.setAlignment(collapse ? Pos.TOP_CENTER : Pos.TOP_LEFT);
-        footerBox.setAlignment(collapse ? Pos.CENTER : Pos.CENTER_LEFT);
-        entries.values().forEach(item -> item.setCollapsed(collapse));
-        logoutItem.setCollapsed(collapse);
-        collapseItem.setCollapsed(collapse);
-        collapseItem.setLabelText(collapse ? "Perluas" : "Ciutkan");
     }
 
-    private static final class NavItem extends HBox {
+    /** Menggulir menu bila pilihan aktif berada di luar pandangan. */
+    private void perlihatkan(Item i) {
+        double tampak = gulir.getViewportBounds().getHeight(), sisa = daftar.getHeight() - tampak;
+        if (sisa <= 1 || tampak <= 0) return;
+        double atas = gulir.getVvalue() * sisa, y = i.getLayoutY();
+        double ke = y < atas ? y - 12 : y + i.getHeight() > atas + tampak ? y + i.getHeight() - tampak + 12 : atas;
+        if (ke == atas) return;
+        double v = Math.max(0, Math.min(1, ke / sisa));
+        if (Gerak.dikurangi()) gulir.setVvalue(v);
+        else new Timeline(new KeyFrame(Duration.millis(320), new KeyValue(gulir.vvalueProperty(), v, Gerak.KELUAR))).play();
+    }
 
-        private final Label label;
-        private final Region spacer = new Region();
-        private final Label badge = new Label();
-        private final Circle activeDot = new Circle(3, Color.web(Theme.SUCCESS));
-        private final boolean hasActiveDot;
-        private final Tooltip tooltip;
-        private boolean hasBadge = false;
-        private boolean collapsed = false;
+    /** Menciut otomatis di jendela sempit, kecuali pengguna sudah memilih sendiri. */
+    public void sesuaikan(double lebarJendela) {
+        if (pilihanPengguna == null) setCiut(lebarJendela < 1060);
+    }
 
-        NavItem(String text, Icon icon, boolean hasActiveDot) {
-            super(10);
-            this.hasActiveDot = hasActiveDot;
+    private void setCiut(boolean nilai) {
+        if (ciut == nilai) return;
+        ciut = nilai;
+        profil.getChildren().get(1).setVisible(!nilai);
+        profil.getChildren().get(1).setManaged(!nilai);
+        bagian.forEach(l -> { l.setVisible(!nilai); l.setManaged(!nilai); });
+        item.values().forEach(i -> i.setCiut(nilai));
+        tombolCiut.setTeks(nilai ? "Lebarkan menu" : "Ciutkan menu");
+        double tujuan = nilai ? CIUT : LEBAR;
+        if (Gerak.dikurangi() || getScene() == null) {
+            setMinWidth(tujuan); setPrefWidth(tujuan); setMaxWidth(tujuan);
+        } else {
+            new Timeline(new KeyFrame(Duration.millis(240), new KeyValue(minWidthProperty(), tujuan, Gerak.KELUAR),
+                    new KeyValue(prefWidthProperty(), tujuan, Gerak.KELUAR), new KeyValue(maxWidthProperty(), tujuan, Gerak.KELUAR))).play();
+        }
+    }
+
+    private static final class Item extends Button {
+        private final Label teks;
+        private final Label lencana = new Label();
+        private final Region ruang = Ui.spacer();
+        private final Tooltip petunjuk;
+        private boolean ciut;
+        private int jumlah;
+
+        Item(String label, Icon ikon, Runnable aksi) {
+            teks = new Label(label);
+            teks.getStyleClass().add("nav-label");
+            lencana.getStyleClass().addAll("nav-badge", "nav-badge-accent");
+            lencana.setMinWidth(Region.USE_PREF_SIZE);
+            var n = ikon.node(17);
+            n.getStyleClass().add("nav-icon");
+            HBox isi = new HBox(11, n, teks, ruang, lencana);
+            isi.setAlignment(Pos.CENTER_LEFT);
+            isi.prefWidthProperty().bind(widthProperty().subtract(26));
+            setGraphic(isi);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            getStyleClass().setAll("nav-item");
             setAlignment(Pos.CENTER_LEFT);
-            setPadding(new Insets(9, 12, 9, 12));
-            getStyleClass().add("nav-item");
+            setPadding(new Insets(9, 12, 9, 13));
             setMaxWidth(Double.MAX_VALUE);
-
-            Node iconNode = icon.node(16);
-            iconNode.getStyleClass().add("nav-icon");
-
-            label = new Label(text);
-            label.getStyleClass().add("nav-label");
-            label.setMinWidth(0);
-
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-            badge.getStyleClass().add("nav-badge");
-            badge.setVisible(false);
-            badge.setManaged(false);
-            activeDot.setOpacity(0);
-
-            if (hasActiveDot) {
-                getChildren().addAll(iconNode, label, spacer, badge, activeDot);
-            } else {
-                getChildren().addAll(iconNode, label);
-            }
-
-            tooltip = new Tooltip(text);
+            setMinWidth(0);
+            setPrefWidth(0);
+            setAccessibleText(label);
+            petunjuk = new Tooltip(label);
+            petunjuk.setShowDelay(Duration.millis(250));
+            setOnAction(e -> aksi.run());
+            segarkan();
         }
 
-        void setLabelText(String text) {
-            label.setText(text);
-            tooltip.setText(text);
-        }
+        void setTeks(String t) { teks.setText(t); petunjuk.setText(t); setAccessibleText(t); }
 
-        void setBadge(String text, boolean accent) {
-            hasBadge = text != null && !text.isBlank();
-            badge.setText(hasBadge ? text : "");
-            badge.getStyleClass().remove("nav-badge-accent");
-            if (accent) badge.getStyleClass().add("nav-badge-accent");
-            syncTrailing();
-        }
-
-        void setActive(boolean active) {
+        void setAktif(boolean a) {
             getStyleClass().remove("nav-item-active");
-            if (active) getStyleClass().add("nav-item-active");
-            activeDot.setOpacity(active ? 1 : 0);
-            syncTrailing();
+            if (a) getStyleClass().add("nav-item-active");
         }
 
-        void setCollapsed(boolean collapsed) {
-            this.collapsed = collapsed;
-            label.setVisible(!collapsed);
-            label.setManaged(!collapsed);
-            spacer.setVisible(!collapsed);
-            spacer.setManaged(!collapsed);
-            syncTrailing();
-
-            setAlignment(collapsed ? Pos.CENTER : Pos.CENTER_LEFT);
-            setPadding(collapsed ? new Insets(9, 0, 9, 0) : new Insets(9, 12, 9, 12));
-            setMaxWidth(collapsed ? 42 : Double.MAX_VALUE);
-            setPrefWidth(collapsed ? 42 : Region.USE_COMPUTED_SIZE);
-            if (collapsed) {
-                Tooltip.install(this, tooltip);
-            } else {
-                Tooltip.uninstall(this, tooltip);
-            }
+        void setLencana(int n) {
+            if (n > jumlah) Gerak.denyut(lencana);
+            jumlah = n;
+            segarkan();
         }
 
-        private void syncTrailing() {
-            if (!hasActiveDot) return;
-            boolean showBadge = !collapsed && hasBadge;
-            badge.setVisible(showBadge);
-            badge.setManaged(showBadge);
-            boolean showDot = !collapsed && !hasBadge;
-            activeDot.setVisible(showDot);
-            activeDot.setManaged(showDot);
+        void setCiut(boolean c) { ciut = c; segarkan(); }
+
+        private void segarkan() {
+            teks.setVisible(!ciut); teks.setManaged(!ciut);
+            ruang.setManaged(!ciut);
+            lencana.setText(jumlah > 99 ? "99+" : String.valueOf(jumlah));
+            lencana.setVisible(!ciut && jumlah > 0);
+            lencana.setManaged(lencana.isVisible());
+            setTooltip(ciut ? petunjuk : null);
         }
     }
 }

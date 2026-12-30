@@ -17,6 +17,7 @@ public final class PageHeader extends VBox {
         super(4);
         heading = Ui.title(title == null ? "" : title);
         this.description = Ui.subtitle(description == null ? "" : description);
+        this.description.managedProperty().bind(this.description.textProperty().isNotEmpty());
         eyebrow.setVisible(false);
         eyebrow.setManaged(false);
         getChildren().addAll(eyebrow, heading, this.description);

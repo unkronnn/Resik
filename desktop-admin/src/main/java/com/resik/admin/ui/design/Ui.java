@@ -329,9 +329,9 @@ public final class Ui {
         row.setMinWidth(0);
         row.getChildren().add(header);
         if (rightActions != null && rightActions.length > 0) {
-            FlowPane actions = toolbar(rightActions);
+            HBox actions = new HBox(8, rightActions);
             actions.setAlignment(Pos.CENTER_RIGHT);
-            actions.setPrefWrapLength(620);
+            actions.setMinWidth(Region.USE_PREF_SIZE);
             row.getChildren().add(actions);
         }
         return row;
@@ -425,7 +425,7 @@ public final class Ui {
                     setStyle("");
                 } else {
                     setText(item);
-                    String colorCss = (emerald && !"-".equals(item)) ? " -fx-text-fill: #17C964;" : "";
+                    String colorCss = (emerald && !"-".equals(item)) ? "" : "";
                     setStyle("-fx-font-family: 'Consolas', 'Courier New', monospace; -fx-font-weight: 700;" + colorCss);
                 }
             }
@@ -500,6 +500,7 @@ public final class Ui {
         Button button = new Button(text);
         button.getStyleClass().addAll("btn", variant);
         if (action != null) button.setOnAction(action);
+        Gerak.tekan(button);
         return button;
     }
 
@@ -543,6 +544,11 @@ public final class Ui {
 
     public static DatePicker datePicker() {
         DatePicker picker = new DatePicker();
+        var format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("id-ID"));
+        picker.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(java.time.LocalDate t) { return t == null ? "" : format.format(t); }
+            @Override public java.time.LocalDate fromString(String s) { return s == null || s.isBlank() ? null : java.time.LocalDate.parse(s.trim(), format); }
+        });
         picker.setPrefHeight(Theme.CONTROL_HEIGHT);
         picker.getStyleClass().add("glass-combo");
         return picker;
@@ -555,6 +561,7 @@ public final class Ui {
         scroll.setFitToHeight(false);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        Gerak.gulirHalus(scroll, content);
         return scroll;
     }
 
@@ -585,18 +592,17 @@ public final class Ui {
     /* ---------- badges & status ---------- */
 
     public static Label badge(String text, Theme.StatusStyle style) {
-        Label badge = new Label(text == null ? "" : text);
+        Region titik = new Region();
+        titik.setMinSize(8, 8);
+        titik.setPrefSize(8, 8);
+        titik.setMaxSize(8, 8);
+        titik.setStyle("-fx-background-radius: 4; -fx-background-color: " + style.foreground() + ";");
+        // Status dari server berhuruf besar semua; singkatan pendek seperti B3 dibiarkan.
+        String s = text == null ? "" : text;
+        if (s.length() > 3 && s.equals(s.toUpperCase(java.util.Locale.ROOT))) s = s.charAt(0) + s.substring(1).toLowerCase(java.util.Locale.ROOT);
+        Label badge = new Label(s, titik);
         badge.setMinWidth(Region.USE_PREF_SIZE);
-        badge.getStyleClass().add("badge");
-        badge.setStyle("-fx-background-color: " + style.background() + ";"
-                + " -fx-text-fill: " + style.foreground() + ";"
-                + " -fx-background-radius: 999;"
-                + " -fx-border-color: " + style.border() + ";"
-                + " -fx-border-width: 1;"
-                + " -fx-border-radius: 999;"
-                + " -fx-padding: 3 10;"
-                + " -fx-font-size: 10.5px;"
-                + " -fx-font-weight: 700;");
+        badge.getStyleClass().add("lencana");
         return badge;
     }
 
@@ -612,10 +618,9 @@ public final class Ui {
 
     public static StackPane avatar(String name, double size) {
         Circle circle = new Circle(size / 2);
-        circle.setFill(Color.web(Theme.ACCENT_LIGHT));
+        circle.setStyle("-fx-fill: -resik-surface-3;");
         Label initials = new Label(initials(name));
-        initials.setFont(Theme.fontBold(size * 0.42));
-        initials.setTextFill(Color.WHITE);
+        initials.setStyle("-fx-font-size: " + Math.round(size * 0.36) + "px; -fx-text-fill: -resik-text;");
         StackPane pane = new StackPane(circle, initials);
         pane.setMinSize(size, size);
         pane.setPrefSize(size, size);
@@ -631,10 +636,6 @@ public final class Ui {
         box.setPadding(new Insets(48, 24, 48, 24));
 
         StackPane glyph = new StackPane(Icon.PROFIL.node(26, Color.web(Theme.ACCENT_LIGHT)));
-        glyph.setMinSize(54, 54);
-        glyph.setPrefSize(54, 54);
-        glyph.setMaxSize(54, 54);
-        glyph.setStyle("-fx-background-color: " + Theme.ACCENT_SOFT + "; -fx-background-radius: 18;");
 
         Label titleLabel = heading(title);
         titleLabel.getStyleClass().remove("card-title");

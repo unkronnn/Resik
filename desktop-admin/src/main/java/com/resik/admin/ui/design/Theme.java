@@ -13,7 +13,7 @@ import javafx.scene.text.FontWeight;
  */
 public final class Theme {
 
-    private static final BooleanProperty DARK_MODE = new SimpleBooleanProperty(true);
+    private static final BooleanProperty DARK_MODE = new SimpleBooleanProperty(false);
 
     public static BooleanProperty darkModeProperty() {
         return DARK_MODE;
@@ -40,13 +40,16 @@ public final class Theme {
             }
         };
         apply.run();
-        DARK_MODE.addListener((obs, oldV, newV) -> apply.run());
+        // Referensi kuat disimpan di root, sehingga pendengar ikut hilang bersama root-nya.
+        javafx.beans.value.ChangeListener<Boolean> pendengar = (obs, oldV, newV) -> apply.run();
+        root.getProperties().put("resik.tema", pendengar);
+        DARK_MODE.addListener(new javafx.beans.value.WeakChangeListener<>(pendengar));
     }
 
-    /* ---------- canvas (Layered Dark Depth) ---------- */
-    public static final String CANVAS_TOP = "#0C0C0E";
-    public static final String CANVAS_BOTTOM = "#0A0A0C";
-    public static final String CANVAS_LIGHT = "#FAFAFA";
+    /* ---------- canvas ---------- */
+    public static final String CANVAS_TOP = "#101011";
+    public static final String CANVAS_BOTTOM = "#101011";
+    public static final String CANVAS_LIGHT = "#E4E4E6";
 
     /* ---------- surfaces (CSS looked-up tokens — auto-reactive for Dark & Light) ---------- */
     public static final String GLASS = "-resik-surface-1";
@@ -67,47 +70,42 @@ public final class Theme {
     public static final String TEXT_SUBTLE = "-resik-text-muted";
     public static final String TEXT_ON_ACCENT = "#FFFFFF";
 
-    /* ---------- accent (Cobalt primary CTA + Emerald operational signal) ---------- */
-    public static final String ACCENT = "#006FEE";
-    public static final String ACCENT_DEEP = "#005BC4";
-    public static final String ACCENT_LIGHT = "#3B82F6";
-    public static final String ACCENT_SOFT = "rgba(0,111,238,0.16)";
-    public static final String ACCENT_BORDER = "rgba(0,111,238,0.34)";
+    /* ---------- accent ---------- */
+    public static final String ACCENT = "#1B1B1D";
+    public static final String ACCENT_DEEP = "#3A3A3E";
+    public static final String ACCENT_LIGHT = "#8A8A90";
+    public static final String ACCENT_SOFT = "rgba(128,128,136,0.16)";
+    public static final String ACCENT_BORDER = "rgba(128,128,136,0.34)";
 
     /* ---------- status ---------- */
-    public static final String SUCCESS = "#17C964";
-    public static final String SUCCESS_SOFT = "rgba(23,201,100,0.14)";
-    public static final String SUCCESS_BORDER = "rgba(23,201,100,0.30)";
+    public static final String SUCCESS = "#4C9E3A";
+    public static final String SUCCESS_SOFT = "rgba(35,178,109,0.14)";
+    public static final String SUCCESS_BORDER = "rgba(35,178,109,0.30)";
 
-    public static final String WARNING = "#F59E0B";
-    public static final String WARNING_SOFT = "rgba(245,158,11,0.14)";
-    public static final String WARNING_BORDER = "rgba(245,158,11,0.30)";
+    public static final String WARNING = "#D9930D";
+    public static final String WARNING_SOFT = "rgba(217,147,13,0.14)";
+    public static final String WARNING_BORDER = "rgba(217,147,13,0.30)";
 
-    public static final String DANGER = "#F31260";
-    public static final String DANGER_SOFT = "rgba(243,18,96,0.14)";
-    public static final String DANGER_BORDER = "rgba(243,18,96,0.32)";
+    public static final String DANGER = "#DB4B4B";
+    public static final String DANGER_SOFT = "rgba(219,75,75,0.14)";
+    public static final String DANGER_BORDER = "rgba(219,75,75,0.32)";
 
-    public static final String INFO = "#3B82F6";
-    public static final String INFO_SOFT = "rgba(59,130,246,0.14)";
-    public static final String INFO_BORDER = "rgba(59,130,246,0.32)";
+    public static final String INFO = "#4A86CC";
+    public static final String INFO_SOFT = "rgba(67,145,207,0.14)";
+    public static final String INFO_BORDER = "rgba(67,145,207,0.32)";
 
-    public static final String VIOLET = "#A78BFA";
-    public static final String VIOLET_SOFT = "rgba(139,92,246,0.16)";
-    public static final String VIOLET_BORDER = "rgba(139,92,246,0.32)";
+    public static final String VIOLET = "#9DBF12";
+    public static final String VIOLET_SOFT = "rgba(31,163,175,0.16)";
+    public static final String VIOLET_BORDER = "rgba(31,163,175,0.32)";
 
     public static final String NEUTRAL = "-resik-text-secondary";
     public static final String NEUTRAL_SOFT = "-resik-neutral-bg";
     public static final String NEUTRAL_BORDER = "-resik-neutral-border";
 
-    /* ---------- accents used by summary icons & charts ---------- */
-    public static final Color TINT_GREEN = Color.web("#17C964");
-    public static final Color TINT_SKY = Color.web("#06B6D4");
-    public static final Color TINT_TEAL = Color.web("#10B981");
-    public static final Color TINT_VIOLET = Color.web("#8B5CF6");
-    public static final Color TINT_AMBER = Color.web("#F59E0B");
-    public static final Color TINT_ROSE = Color.web("#F31260");
-    public static final Color TINT_BLUE = Color.web("#006FEE");
-    public static final Color TINT_SLATE = Color.web("#9898A0");
+    public static final Color LIME = Color.web("#C6F221");
+
+    /** Warna garis dan batang netral sesuai tema. */
+    public static Color tinta() { return Color.web(isDarkMode() ? "#F3F3F4" : "#1B1B1D"); }
 
     /* ---------- typography ---------- */
     public static final String FAMILY = "Segoe UI";
@@ -135,6 +133,16 @@ public final class Theme {
     public static final int CONTROL_HEIGHT = 38;
     public static final int SIDEBAR_WIDTH = 240;
 
+    /** Warna kategori mengikuti warna tempat sampah terpilah. */
+    public static Color kategori(String nama) {
+        return switch (nama == null ? "" : nama.toUpperCase(Locale.ROOT)) {
+            case "ORGANIK" -> Color.web("#1F9D45");
+            case "ANORGANIK" -> Color.web("#FFC400");
+            case "B3" -> Color.web("#D9302C");
+            default -> Color.web("#737D88");
+        };
+    }
+
     private Theme() { }
 
     public static Color alpha(Color color, double alpha) {
@@ -159,15 +167,15 @@ public final class Theme {
         if (status == null) return neutral();
         String value = status.toUpperCase(Locale.ROOT).trim();
         return switch (value) {
-            case "SELESAI", "BERHASIL", "ACTIVE", "AKTIF", "APPROVED", "SUKSES", "LUNAS", "OK", "ORGANIK" ->
+            case "SELESAI", "BERHASIL", "ACTIVE", "AKTIF", "APPROVED", "SUKSES", "LUNAS", "OK", "ORGANIK", "DIBAYAR", "DITERIMA", "KREDIT", "SESUAI" ->
                     new StatusStyle(SUCCESS, SUCCESS_SOFT, SUCCESS_BORDER);
-            case "MENUNGGU", "PENDING", "BELUM", "MENUNGGU KONFIRMASI", "WARN", "B3" ->
+            case "MENUNGGU", "LUPA SANDI", "PENDING", "BELUM", "MENUNGGU KONFIRMASI", "WARN", "ANORGANIK" ->
                     new StatusStyle(WARNING, WARNING_SOFT, WARNING_BORDER);
-            case "DIJADWALKAN", "TERJADWAL", "DALAM PROSES", "INFO", "ANORGANIK" ->
+            case "DIJADWALKAN", "TERJADWAL", "DALAM PROSES", "INFO", "DIPAKAI" ->
                     new StatusStyle(INFO, INFO_SOFT, INFO_BORDER);
             case "DIPROSES", "ADMIN", "PETUGAS" ->
                     new StatusStyle(VIOLET, VIOLET_SOFT, VIOLET_BORDER);
-            case "DIBATALKAN", "REJECTED", "GAGAL", "EXPIRED", "DITOLAK", "NONAKTIF", "VOID" ->
+            case "DIBATALKAN", "REJECTED", "GAGAL", "EXPIRED", "DITOLAK", "NONAKTIF", "VOID", "B3", "KEBERATAN" ->
                     new StatusStyle(DANGER, DANGER_SOFT, DANGER_BORDER);
             default -> neutral();
         };
