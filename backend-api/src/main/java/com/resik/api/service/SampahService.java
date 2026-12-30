@@ -44,6 +44,7 @@ public class SampahService {
     @Transactional
     public Sampah create(Sampah sampah) {
         validateSampah(sampah);
+        sampah.setId(null);
         if (sampah.getIsActive() == null) sampah.setIsActive(true);
         Sampah saved = sampahRepo.save(sampah);
         auditLogService.record("Admin", "CREATE_SAMPAH", "Tambah jenis sampah: " + saved.getNama() + " (Rp " + saved.getHargaPerKg() + "/kg)");

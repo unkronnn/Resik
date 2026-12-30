@@ -40,14 +40,14 @@ public interface TransaksiRepository extends JpaRepository<Transaksi, Long> {
             @Param("end") LocalDateTime end);
 
     @Query("""
-        SELECT COUNT(t), COALESCE(SUM(t.totalHarga), 0)
+        SELECT COUNT(t), COALESCE(SUM(CASE WHEN t.ditagih = TRUE THEN t.totalHarga ELSE 0 END), 0)
         FROM Transaksi t
         WHERE t.status = com.resik.api.entity.Transaksi$TransaksiStatus.BERHASIL
         """)
     Object[] aggregateBerhasilTotals();
 
     @Query("""
-        SELECT COUNT(t), COALESCE(SUM(t.totalHarga), 0)
+        SELECT COUNT(t), COALESCE(SUM(CASE WHEN t.ditagih = TRUE THEN t.totalHarga ELSE 0 END), 0)
         FROM Transaksi t
         WHERE t.status = com.resik.api.entity.Transaksi$TransaksiStatus.BERHASIL
           AND t.tanggal BETWEEN :start AND :end
@@ -88,6 +88,34 @@ public interface TransaksiRepository extends JpaRepository<Transaksi, Long> {
         ORDER BY s.kategori ASC
         """)
     List<Object[]> aggregateByKategori();
+
+    /** Peringkat warga pada satu periode: [userId, nama, total nilai setoran]. */
+    @Query("""
+        SELECT u.id, u.nama, SUM(t.totalHarga)
+        FROM Transaksi t
+        INNER JOIN t.penjemputan p
+        INNER JOIN p.user u
+        WHERE t.status = com.resik.api.entity.Transaksi$TransaksiStatus.BERHASIL
+          AND t.tanggal >= :sejak
+          AND u.aktif = true
+        GROUP BY u.id, u.nama
+        ORDER BY SUM(t.totalHarga) DESC, u.id ASC
+        LIMIT 100
+        """)
+    List<Object[]> peringkatSejak(@Param("sejak") LocalDateTime sejak);
+
+    /** Performa unit bank sampah: [lokasiId, jumlah setoran, total kg, total nilai]. */
+    @Query("""
+        SELECT l.id, COUNT(DISTINCT p.id), COALESCE(SUM(d.beratAktual), 0), COALESCE(SUM(d.subtotal), 0)
+        FROM DetailPenjemputan d
+        INNER JOIN d.penjemputan p
+        INNER JOIN p.lokasi l
+        INNER JOIN p.transaksi t
+        WHERE t.status = com.resik.api.entity.Transaksi$TransaksiStatus.BERHASIL
+          AND t.tanggal >= :sejak
+        GROUP BY l.id
+        """)
+    List<Object[]> performaUnitSejak(@Param("sejak") LocalDateTime sejak);
 
     @Query("""
         SELECT s.kategori, COALESCE(SUM(d.beratAktual), 0), COALESCE(SUM(d.subtotal), 0)

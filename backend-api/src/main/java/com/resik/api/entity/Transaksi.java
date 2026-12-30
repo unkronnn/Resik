@@ -21,6 +21,10 @@ public class Transaksi {
     @Column(name = "total_harga", nullable = false, precision = 15, scale = 2)
     private BigDecimal totalHarga;
 
+    /** Benar bila memotong saldo warga; setoran sebelum V7 justru menambahnya. */
+    @Column(nullable = false)
+    private boolean ditagih;
+
     @Column(name = "tanggal")
     private LocalDateTime tanggal;
 
@@ -42,6 +46,9 @@ public class Transaksi {
     public void setPenjemputan(Penjemputan penjemputan) { this.penjemputan = penjemputan; }
     public BigDecimal getTotalHarga() { return totalHarga; }
     public void setTotalHarga(BigDecimal totalHarga) { this.totalHarga = totalHarga; }
+    public boolean isDitagih() { return ditagih; }
+    public void setDitagih(boolean ditagih) { this.ditagih = ditagih; }
+
     public LocalDateTime getTanggal() { return tanggal; }
     public TransaksiStatus getStatus() { return status; }
     public void setStatus(TransaksiStatus status) { this.status = status; }

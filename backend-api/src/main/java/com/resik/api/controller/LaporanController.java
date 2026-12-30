@@ -25,6 +25,7 @@ public class LaporanController {
     }
 
     @GetMapping("/ringkasan")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public Map<String, Object> getRingkasanPeriode(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
@@ -32,6 +33,7 @@ public class LaporanController {
     }
 
     @GetMapping("/transaksi")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'PETUGAS')")
     public List<Transaksi> getAllTransaksi(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
