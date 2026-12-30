@@ -41,6 +41,55 @@ public class DompetTransaksi {
         createdAt = LocalDateTime.now();
     }
 
+    /** Penarikan (DEBIT): MENUNGGU, DIBAYAR, DITOLAK. Isi saldo (DEPOSIT): MENUNGGU, DITERIMA, DITOLAK, DIBATALKAN, KEDALUWARSA. */
+    @Column(name = "status_pencairan", length = 20)
+    private String statusPencairan;
+
+    @Column(length = 255)
+    private String rekening;
+
+    /** Cara isi saldo: TRANSFER, TUNAI, atau ONLINE. */
+    @Column(length = 20)
+    private String metode;
+    @Column(name = "kode_unik")
+    private Integer kodeUnik;
+    @Column(name = "bukti_id")
+    private java.util.UUID buktiId;
+    @Column(name = "order_id", length = 64, unique = true)
+    private String orderId;
+    @Column(name = "url_bayar", length = 500)
+    private String urlBayar;
+    @Column(name = "kedaluwarsa_at")
+    private LocalDateTime kedaluwarsaAt;
+    /** Petugas yang menerima uang tunainya. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "penerima_id")
+    @JsonIgnore
+    private User penerima;
+    @Column(name = "disetor_at")
+    private LocalDateTime disetorAt;
+
+    public String getMetode() { return metode; }
+    public void setMetode(String metode) { this.metode = metode; }
+    public Integer getKodeUnik() { return kodeUnik; }
+    public void setKodeUnik(Integer kodeUnik) { this.kodeUnik = kodeUnik; }
+    public java.util.UUID getBuktiId() { return buktiId; }
+    public void setBuktiId(java.util.UUID buktiId) { this.buktiId = buktiId; }
+    public String getOrderId() { return orderId; }
+    public void setOrderId(String orderId) { this.orderId = orderId; }
+    public String getUrlBayar() { return urlBayar; }
+    public void setUrlBayar(String urlBayar) { this.urlBayar = urlBayar; }
+    public LocalDateTime getKedaluwarsaAt() { return kedaluwarsaAt; }
+    public void setKedaluwarsaAt(LocalDateTime kedaluwarsaAt) { this.kedaluwarsaAt = kedaluwarsaAt; }
+    public User getPenerima() { return penerima; }
+    public void setPenerima(User penerima) { this.penerima = penerima; }
+    public LocalDateTime getDisetorAt() { return disetorAt; }
+    public void setDisetorAt(LocalDateTime disetorAt) { this.disetorAt = disetorAt; }
+
+    public String getStatusPencairan() { return statusPencairan; }
+    public void setStatusPencairan(String statusPencairan) { this.statusPencairan = statusPencairan; }
+    public String getRekening() { return rekening; }
+    public void setRekening(String rekening) { this.rekening = rekening; }
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public DompetDigital getDompet() { return dompet; }
