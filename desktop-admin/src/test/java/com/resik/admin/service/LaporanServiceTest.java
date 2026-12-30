@@ -55,7 +55,7 @@ class LaporanServiceTest {
         assertEquals((byte) 0xBF, csvBytes[2]);
         String csvText = new String(csvBytes, 3, csvBytes.length - 3, StandardCharsets.UTF_8);
         assertTrue(csvText.contains("Jl. Dipatiukur No. 7, Bandung"));
-        assertTrue(csvText.contains("Total Pembayaran (Rp),5750"));
+        assertTrue(csvText.contains("Total Biaya (Rp),5750"));
 
         File pdfFile = tempDir.resolve("laporan.pdf").toFile();
         service.eksporLaporanPdf(data, ringkasan, LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 22), "Semua Bank Sampah", pdfFile);

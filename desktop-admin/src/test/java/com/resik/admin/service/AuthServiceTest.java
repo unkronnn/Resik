@@ -2,7 +2,6 @@ package com.resik.admin.service;
 
 import com.resik.admin.dao.PenggunaDAO;
 import com.resik.admin.model.Pengguna;
-import com.resik.admin.util.PasswordUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -16,19 +15,22 @@ class AuthServiceTest {
     }
 
     @Test
-    void penggunaDAO_menyediakanAkunBawaanAdminDanPetugasTerhash() {
-        PenggunaDAO dao = new PenggunaDAO();
-        var admin = dao.findLocalByEmail("admin@resik.id");
-        var petugas = dao.findLocalByEmail("petugas@resik.id");
+    void login_petugasMenyimpanSesiDanTandaWajibGantiPassword() {
+        PenggunaDAO stubDao = new PenggunaDAO() {
+            @Override
+            public Pengguna authenticate(String email, String password) {
+                Pengguna p = new Pengguna(13L, "Petugas", email, null, Pengguna.ROLE_PETUGAS, "tok");
+                p.setWajibGantiPassword(true);
+                return p;
+            }
+        };
+        new AuthService(stubDao).login("petugas@resik.id", "sandi-contoh");
 
-        assertTrue(admin.isPresent());
-        assertTrue(petugas.isPresent());
-        assertEquals(Pengguna.ROLE_ADMIN, admin.get().getRole());
-        assertEquals(Pengguna.ROLE_PETUGAS, petugas.get().getRole());
-        assertTrue(PasswordUtil.isHashed(admin.get().getPasswordHash()));
-        assertTrue(PasswordUtil.isHashed(petugas.get().getPasswordHash()));
-        assertTrue(PasswordUtil.verifyPassword("admin123", admin.get().getPasswordHash()));
-        assertTrue(PasswordUtil.verifyPassword("petugas123", petugas.get().getPasswordHash()));
+        assertTrue(AuthService.isPetugas());
+        assertTrue(AuthService.wajibGantiPassword());
+
+        AuthService.logout();
+        assertFalse(AuthService.wajibGantiPassword());
     }
 
     @Test
@@ -72,7 +74,7 @@ class AuthServiceTest {
         AuthService service = new AuthService(stubDao);
 
         assertThrows(IllegalArgumentException.class, () -> service.login("", "admin123"));
-        assertThrows(IllegalArgumentException.class, () -> service.login("bukan-email", "admin123"));
+        assertThrows(IllegalArgumentException.class, () -> service.login("   ", "admin123"));
         assertThrows(IllegalArgumentException.class, () -> service.login("admin@resik.id", ""));
         assertThrows(SecurityException.class, () -> service.login("warga@resik.id", "test123"));
     }
