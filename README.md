@@ -7,7 +7,7 @@
 **Platform digital pengelolaan sampah yang menghubungkan masyarakat dengan bank sampah secara transparan dan real-time**
 
 [![Release](https://img.shields.io/github/v/release/unkronnn/Resik?style=for-the-badge&label=Latest%20Release&color=006FEE)](https://github.com/unkronnn/Resik/releases/latest)
-[![Tests](https://img.shields.io/badge/JUnit%205-55%2F55%20Passed-16A34A?style=for-the-badge)](#-pengujian-otomatis--integritas-transaksi)
+[![Tests](https://img.shields.io/badge/Tes%20otomatis-92-16A34A?style=for-the-badge)](#-pengujian-otomatis--integritas-transaksi)
 [![License](https://img.shields.io/badge/License-MIT-18181B?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android-2563EB?style=for-the-badge)](#-download-rilis-terbaru-v384)
 [![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.2.5-6DB33F?style=for-the-badge)](#-tech-stack)
@@ -21,10 +21,10 @@
 
 **Resik** (*Resik = Bersih*) adalah ekosistem **Bank Sampah Digital** berbasis ekosistem Java profesional (`Spring Boot` + `JavaFX` + `Kotlin/Jetpack Compose`) yang dibangun untuk mengatasi dua permasalahan utama pengelolaan sampah:
 
-1. **Minimnya edukasi pemilahan sampah** — masyarakat belum memahami kategori sampah dan nilai ekonomisnya per kilogram.
-2. **Belum terintegrasinya pencatatan bank sampah** — pencatatan setoran, penimbangan, pembayaran saldo, dan pelaporan periode masih manual.
+1. **Minimnya edukasi pemilahan sampah** — masyarakat belum memahami kategori sampah dan biaya penanganannya per kilogram.
+2. **Belum terintegrasinya pencatatan bank sampah** — pencatatan setoran, penimbangan, pembayaran warga, dan pelaporan periode masih manual.
 
-Resik menghubungkan masyarakat sebagai penyetor sampah dengan pengelola bank sampah sebagai verifikator, sehingga seluruh siklus — mulai dari permintaan penjemputan, penimbangan aktual, pembayaran saldo dompet digital, hingga ekspor laporan periode CSV & PDF — tercatat secara digital dan konsisten.
+Resik menghubungkan masyarakat sebagai penyetor sampah dengan pengelola bank sampah sebagai verifikator, sehingga seluruh siklus — mulai dari permintaan penjemputan, penimbangan aktual, pemotongan biaya dari saldo, hingga ekspor laporan periode CSV & PDF — tercatat secara digital dan konsisten.
 
 ### Tiga Pilar Resik
 
@@ -32,125 +32,79 @@ Resik menghubungkan masyarakat sebagai penyetor sampah dengan pengelola bank sam
 | :--- | :--- |
 | **Edukasi** | Panduan pemilahan 4 kategori sampah (`Organik`, `Anorganik`, `B3`, `Residu`) lengkap dengan tarif per kg |
 | **Transparansi** | Riwayat transaksi real-time, buku besar dompet digital, audit log, dan ekspor laporan resmi CSV/PDF |
-| **Insentif** | Pembayaran langsung ke dompet digital, poin loyalitas, dan podium leaderboard kontributor |
+| **Insentif** | Poin dari setiap setoran dan kuis, voucher hadiah, dan podium leaderboard kontributor |
 
 ---
 
-## Galeri Antarmuka Aplikasi (`v3.8.4`)
+## Galeri Antarmuka
 
-Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admin `v3.8.4`** yang terhubung ke server produksi VPS (`http://43.157.243.87:8081/api`).
+Diambil dari kode terbaru dengan data contoh di server lokal. Tangkapan layar versi 3.8.4 tetap ada di [`docs/screenshots`](docs/screenshots).
 
-### 1. Layar Masuk, Dashboard Analitik & Responsivitas Layar
+### Desktop
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-login.png" alt="Login Resik Desktop v3.8.4" width="100%" />
-      <p align="center"><strong>Login (`LoginView v3.8.4`)</strong> — Frameless 44px titlebar, indikator <code>VPS Live</code>, &amp; mode Gelap/Terang</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-dashboard.png" alt="Dashboard Analitik Dark Mode" width="100%" />
-      <p align="center"><strong>Dashboard Analitik (Mode Gelap)</strong> — KPI sparkline, <code>SmoothAreaChart</code> interaktif, &amp; aktivitas terbaru</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-dashboard-light.png" alt="Dashboard Analitik Light Mode" width="100%" />
-      <p align="center"><strong>Dashboard Analitik (Mode Terang)</strong> — Pergantian tema live real-time tanpa restart aplikasi</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-responsive.png" alt="Tata Letak Responsif Compact 900x680" width="100%" />
-      <p align="center"><strong>Responsif Compact (<code>900×680</code>)</strong> — Auto-collapse sidebar 68px &amp; grid KPI 2×2 adaptif</p>
-    </td>
-  </tr>
-</table>
+| Beranda | Penjemputan |
+| :---: | :---: |
+| ![Beranda](docs/screenshots/terbaru/desktop-beranda.png) | ![Penjemputan](docs/screenshots/terbaru/desktop-penjemputan.png) |
+| **Jadwal harian** | **Stok gudang** |
+| ![Jadwal](docs/screenshots/terbaru/desktop-jadwal.png) | ![Stok](docs/screenshots/terbaru/desktop-stok.png) |
+| **Dompet warga** | **Laporan, tema gelap** |
+| ![Dompet](docs/screenshots/terbaru/desktop-dompet.png) | ![Laporan](docs/screenshots/terbaru/desktop-laporan-gelap.png) |
+| **Pesan warga** | **Peringkat** |
+| ![Pesan](docs/screenshots/terbaru/desktop-pesan.png) | ![Peringkat](docs/screenshots/terbaru/desktop-peringkat.png) |
+| **Setoran langsung** | **Ulasan warga** |
+| ![Setoran langsung](docs/screenshots/terbaru/desktop-setoran-langsung.png) | ![Ulasan](docs/screenshots/terbaru/desktop-ulasan.png) |
 
-### 2. Laporan Periode, Filter `YYYY-MM-DD` & Ekspor CSV / PDF (Sub-CPMK0845)
+### Android
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-laporan.png" alt="Laporan Periode Semua Data" width="100%" />
-      <p align="center"><strong>Laporan Periode (Semua Data)</strong> — Strip KPI 4 kolom, grafik kategori, diagram Donut, &amp; tombol CSV/PDF</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-laporan-filtered.png" alt="Laporan Filter Aktif YYYY-MM-DD" width="100%" />
-      <p align="center"><strong>Filter Aktif ISO <code>YYYY-MM-DD</code></strong> — Rentang <code>2026-10-19 s.d. 2026-10-22</code> via <code>TransaksiDAO</code> &amp; <code>LaporanService</code></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-laporan-light.png" alt="Laporan Periode Mode Terang" width="100%" />
-      <p align="center"><strong>Laporan Periode (Mode Terang)</strong> — Kontras tinggi untuk presentasi dan pelaporan</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-penjemputan.png" alt="Manajemen Penjemputan" width="100%" />
-      <p align="center"><strong>Manajemen Penjemputan (<code>PenjemputanPanel</code>)</strong> — Pencarian, filter status pill, &amp; kontrol operasional</p>
-    </td>
-  </tr>
-</table>
+| Beranda | Permintaan jemput | Dompet | Voucher | Kuis pilah |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Beranda](docs/screenshots/terbaru/android-beranda.png) | ![Jemput](docs/screenshots/terbaru/android-jemput.png) | ![Dompet](docs/screenshots/terbaru/android-dompet.png) | ![Voucher](docs/screenshots/terbaru/android-voucher.png) | ![Kuis](docs/screenshots/terbaru/android-kuis.png) |
 
-### 3. Panel Operasional, Keuangan & Master Data Live VPS
-
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-sampah.png" alt="Katalog Data Sampah Live VPS" width="100%" />
-      <p align="center"><strong>Data Sampah (<code>SampahPanel</code>)</strong> — Katalog tarif per kg &amp; filter 4 kategori langsung dari PostgreSQL VPS</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-chat.png" alt="Chat Client WebSocket Real-Time" width="100%" />
-      <p align="center"><strong>Chat Client (<code>ChatPanel</code>)</strong> — Komunikasi real-time WebSocket + REST dengan status baca</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-dompet.png" alt="Dompet Digital Live VPS" width="100%" />
-      <p align="center"><strong>Dompet Digital (<code>DompetPanel</code>)</strong> — Monitoring saldo &amp; poin reward akun masyarakat live VPS</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-leaderboard.png" alt="Leaderboard Kontribusi Top-3 Podium" width="100%" />
-      <p align="center"><strong>Leaderboard Kontribusi</strong> — Kartu podium Top-3 &amp; peringkat kontributor per periode</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-users.png" alt="Manajemen User Live VPS" width="100%" />
-      <p align="center"><strong>Manajemen User (<code>UsersLokasiPanel</code>)</strong> — Daftar akun terdaftar real-time di server VPS</p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/desktop-lokasi.png" alt="Lokasi Bank Sampah Live VPS" width="100%" />
-      <p align="center"><strong>Lokasi Bank Sampah</strong> — Data cabang tersinkronisasi antara aplikasi Android dan Desktop</p>
-    </td>
-  </tr>
-</table>
+| Isi saldo | Periksa timbangan | Jemput rutin | Laporan setoran |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/terbaru/android-isi-saldo.png" width="240" alt="Isi saldo"> | <img src="docs/screenshots/terbaru/android-periksa.png" width="240" alt="Periksa timbangan"> | <img src="docs/screenshots/terbaru/android-rutin.png" width="240" alt="Jemput rutin"> | <img src="docs/screenshots/terbaru/android-laporan.png" width="240" alt="Laporan setoran"> |
 
 ---
 
 ## Fitur Utama
 
-### Aplikasi Desktop Admin (`desktop-admin` — `v3.8.4`)
+### Desktop, untuk admin dan petugas
 
-| Modul / Panel | Kelas Modular | Deskripsi Fitur |
-| :--- | :--- | :--- |
-| **Koordinator Workspace** | `DashboardView.java` (16 KB) | Frameless titlebar 44px, tombol ganti tema Gelap/Terang, sidebar responsif 240px↔68px, & router 14 rute |
-| **Dashboard Analitik** | `ui/panels/DashboardOverviewPanel.java` | 4 kartu KPI dengan sparkline halus, grafik tren kubik monoton interaktif (`AnalyticsCharts`), & feed aktivitas |
-| **Penjemputan & Timbangan** | `ui/panels/PenjemputanPanel.java` | CRUD penjemputan, jadwal, penugasan petugas, input timbangan aktual, verifikasi bayar, & void transaksi |
-| **Laporan Periode & Ekspor** | `ui/panels/LaporanPanel.java` | Filter rentang tanggal ISO `YYYY-MM-DD`, grafik batang kategori, diagram Donut, serta ekspor **CSV (UTF-8 BOM)** & **PDF A4 (OpenPDF 1.3.30)** melalui `TransaksiDAO` & `LaporanService` |
-| **Data Sampah & Edukasi** | `ui/panels/SampahPanel.java` | Manajemen katalog jenis sampah & harga/kg, artikel edukasi 4 kategori, dan monitoring stok sampah |
-| **Dompet & Leaderboard** | `ui/panels/DompetPanel.java` | Monitoring saldo dompet digital per segmen, top-up admin, dan podium leaderboard Top-3 |
-| **Chat Client Real-Time** | `ui/panels/ChatPanel.java` | Komunikasi dua arah dengan pengguna via WebSocket + REST dengan badge unread sinkron |
-| **Users, Lokasi & Audit** | `ui/panels/UsersLokasiPanel.java` | Manajemen user VPS, lokasi bank sampah, verifikasi mitra bank, audit log, & profil admin |
-
-### Aplikasi Mobile Masyarakat (`android-client`)
-
-| Fitur | Deskripsi |
+| Halaman | Yang bisa dilakukan |
 | :--- | :--- |
-| **Registrasi & Login JWT** | Autentikasi berbasis peran (`MASYARAKAT`, `PETUGAS`, `ADMIN`) dengan BCrypt & token JWT |
-| **Penjemputan Sampah** | Pilih kategori (`Organik`/`Anorganik`/`B3`/`Residu`), estimasi berat, tanggal, jadwal, & alamat GPS |
-| **Dompet Digital & Riwayat** | Pantau saldo, poin reward, dan histori setoran secara real-time |
-| **Edukasi, Lokasi & Leaderboard** | Panduan pemilahan sampah, peta lokasi bank sampah terdekat, dan peringkat kontribusi |
-| **Chat Admin & Scan QR** | Chat langsung via WebSocket dan pemindaian QR Code untuk verifikasi penjemputan |
+| **Beranda** | Melihat stok gudang, daftar hal yang perlu ditindak, dan setoran 14 hari terakhir |
+| **Penjemputan dan jadwal** | Menugaskan petugas, menimbang, memindai kode QR, membatalkan, dan melihat jadwal per minggu |
+| **Setoran langsung** | Mencatat warga yang mengantar sampahnya sendiri ke unit; biayanya langsung dipotong dari saldo |
+| **Ulasan warga** | Membaca nilai pelayanan dan menanggapi keberatan atas hasil timbang |
+| **Stok gudang** | Mencatat penjualan ke pengepul dan melihat sisa stok serta hasil jual |
+| **Dompet** | Memeriksa bukti transfer, menerima atau menolak isi saldo, mencatat setoran uang tunai dari petugas, mengatur rekening tujuan, dan menelusuri mutasi |
+| **Voucher dan peringkat** | Mengatur penukaran poin dan melihat kontributor teratas |
+| **Laporan** | Menyaring per periode dan unit, lalu mengekspor CSV atau PDF |
+| **Pesan** | Membalas chat warga secara langsung |
+| **Pengumuman** | Mengirim satu pesan ke semua warga atau petugas |
+| **Pengguna dan audit** | Membuat akun petugas, menonaktifkan akun, mereset password, dan membaca catatan aktivitas |
+
+### Android, untuk warga dan petugas
+
+| Peran | Yang bisa dilakukan |
+| :--- | :--- |
+| **Warga** | Meminta penjemputan, menunjukkan kode QR, menggeser peta ke titik rumahnya, mengisi saldo lewat pembayaran online, transfer, atau tunai, menukar poin, chat dengan admin, belajar memilah lewat kuis, dan mencari unit di peta |
+| **Warga, setelah ditimbang** | Memeriksa hasil timbang, memberi nilai, atau menyampaikan keberatan |
+| **Warga, sehari-hari** | Mengatur jemput rutin tiap 1, 2, atau 4 minggu, mendapat paling banyak 2 poin kuis per hari, dan menyimpan laporan setoran sebagai PDF |
+| **Notifikasi HP** | Kabar penjemputan, pengingat sehari sebelumnya, dan isi saldo yang diterima. Diperiksa sekitar tiap 15 menit tanpa Firebase, jadi bisa terlambat |
+| **Petugas** | Mengambil tugas, memindai QR warga, menimbang, melampirkan foto bukti, dan menerima uang tunai yang langsung masuk ke saldo warga |
+| **Akun** | Masuk dengan email, nomor WA, username, atau Google, dan menghapus akun sendiri |
+
+Pembayaran online (Midtrans) dan masuk dengan Google baru tampil setelah pemilik server mengisi kuncinya. Caranya ada di [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+### Keamanan
+
+- Password disimpan dengan BCrypt, percobaan login dibatasi, dan token langsung tidak berlaku saat password diganti atau akun dinonaktifkan.
+- Setiap pengguna hanya bisa membuka datanya sendiri. Aturan ini diuji lewat tes integrasi dengan PostgreSQL sungguhan.
+- Token di Android dienkripsi dengan kunci dari Android Keystore, dan chat WebSocket mewajibkan token.
+- Rahasia server dibaca dari `.env`, tidak ditulis di kode.
+- Kabar pembayaran diperiksa tanda tangannya, lalu statusnya ditanyakan lagi ke Midtrans. Satu tagihan hanya bisa menambah saldo sekali, juga bila kabarnya datang bersamaan.
+- Nomor WA belum diverifikasi lewat OTP. Nomor yang sudah dipakai akun lain tidak bisa dipakai untuk masuk.
 
 ---
 
@@ -158,8 +112,8 @@ Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admi
 
 ```text
 ┌──────────────────────┐        ┌──────────────────────────────────────────┐
-│   Android Client     │        │        Desktop Admin (v3.8.4)            │
-│ Kotlin · Compose M3  │        │ JavaFX 21 · OpenPDF 1.3.30 · ui/panels/* │
+│   Android Client     │        │        Desktop Admin                     │
+│ Kotlin · Compose M3  │        │ JavaFX 21 · OpenPDF 1.3.30 · halaman/*   │
 └──────────┬───────────┘        └────────────────────┬─────────────────────┘
            │            HTTP / REST + WebSocket      │
            │               (JSON + JWT Auth)         │
@@ -175,16 +129,14 @@ Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admi
 ```
 
 ### Pemisahan Lapisan & Prinsip OOP
-- **Pemecahan God View (`desktop-admin`):** `DashboardView.java` disusutkan **91%** dari ~185 KB (3.665 baris) menjadi koordinator ramping **16 KB (381 baris)** dengan 8 kelas panel terpisah di `com.resik.admin.ui.panels`.
-- **Separation of Concerns (Sub-CPMK0845):** Filter & agregasi periode ditempatkan di `dao/TransaksiDAO.java`, sedangkan validasi tanggal serta pembuatan file CSV & PDF ditempatkan di `service/LaporanService.java` (terpisah penuh dari layer UI `LaporanPanel.java`).
-- **Mode Live VPS Ketat:** `AppConfig.DEMO_MODE = false` menjamin seluruh data yang tampil saat demonstrasi berasal langsung dari database PostgreSQL VPS melalui `ApiService` tanpa fallback diam-diam ke `DummyData.java`.
+- **Satu kelas per halaman:** setiap halaman desktop ada di `com.resik.admin.ui.halaman`, sedangkan komponen, tabel, dan animasi bersama ada di `ui.design`.
+- **Pemisahan tugas:** filter dan agregasi periode ada di `dao/TransaksiDAO.java`, validasi tanggal serta ekspor CSV dan PDF ada di `service/LaporanService.java`.
 - **OOP Inti:** *Inheritance* (`User` abstract → `Admin`, `Petugas`, `Masyarakat` dengan strategi `SINGLE_TABLE`), *Encapsulation*, *Polymorphism* (`getRole()`, state enum), serta relasi JPA `@OneToMany`, `@OneToOne`, `@ManyToOne`.
 
 ### Pengujian Otomatis & Integritas Transaksi
-- Seluruh mutasi saldo dan poin reward pada `PenjemputanService.java` dan `DompetService.java` (dipanggil oleh `DompetController.java`) dibungkus `@Transactional` dengan penguncian baris basis data (`findByIdForUpdate`) dan pencegahan *double-credit*.
-- Suite unit & integrasi **JUnit 5** lulus **55/55** (40 di `backend-api` + 15 di `desktop-admin`):
-  - `backend-api`: `PenjemputanServiceTest` (12), `SampahServiceTest` (6), `ResikControllerBlackBoxTest` (6), `DompetServiceTest` (5), `AuthServiceTest` (4), `LaporanServiceTest` (4), `GlobalExceptionHandlerTest` (3)
-  - `desktop-admin`: `LaporanServiceTest` (4), `TransaksiDAOTest` (3), `FormValidatorTest` (3), `AuthServiceTest` (3), `PasswordUtilTest` (2)
+- Seluruh mutasi saldo dan poin reward pada `PenjemputanService.java` dan `DompetService.java` (dipanggil oleh `DompetController.java`) dibungkus `@Transactional` dengan penguncian baris basis data (`findByIdForUpdate`) dan pencegahan tagihan ganda.
+- Warga mengisi saldo lebih dulu. Pembayaran online masuk otomatis, transfer dan tunai dicocokkan orang, lalu biaya setoran dipotong saat ditimbang. Bila saldonya kurang, selisihnya dicatat minus dan harus dilunasi sebelum meminta jemput lagi.
+- Tes otomatis: 69 di `backend-api` (termasuk 28 tes integrasi keamanan dan alur), 15 di `desktop-admin`, dan 8 di `android-client`.
 
 ---
 
@@ -194,7 +146,7 @@ Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admi
 | :--- | :--- |
 | **Backend API** | Spring Boot 3.2.5, Java 17, PostgreSQL 16, Flyway, JWT (`jjwt 0.12.5`), BCrypt, JUnit 5 |
 | **Desktop Admin** | Java 17, JavaFX 21, OpenPDF 1.3.30, Jackson, WebSocket Client, Maven Shade, `jpackage`, NSIS |
-| **Android Client** | Kotlin, Jetpack Compose, Material 3, MVVM, Coroutines, Gradle |
+| **Android Client** | Kotlin, Jetpack Compose, Material 3, OkHttp, Coroutines, Gradle |
 | **Deployment & CI/CD** | Docker Compose pada VPS (`43.157.243.87:8081`) & GitHub Actions |
 
 ---
@@ -205,7 +157,7 @@ Seluruh tangkapan layar berikut diambil langsung dari build **Resik Desktop Admi
 Resik/
 ├── .github/workflows/            # CI/CD (deploy VPS & build Windows EXE)
 ├── backend-api/                  # Spring Boot 3.2.5 REST API + PostgreSQL + Flyway + JUnit 5 Tests
-├── desktop-admin/                # JavaFX 21 Desktop Admin App (dao/, service/, ui/panels/, packaging/)
+├── desktop-admin/                # JavaFX 21 Desktop Admin App (dao/, service/, ui/halaman/, packaging/)
 ├── android-client/               # Kotlin + Jetpack Compose Android Client (Gradle)
 ├── assets/                       # Logo resmi (Resik, mark R, Universitas Harapan Bangsa)
 ├── docs/
@@ -213,11 +165,12 @@ Resik/
 │   ├── PRD-Bank-Sampah-Digital.md
 │   ├── laporan/                  # Laporan PBO, Praktikum Pertemuan 12 & Evaluasi v3.8.4 (PDF)
 │   ├── presentasi/               # Slide presentasi PBO (PDF)
-│   ├── previews/                 # Interactive web preview (Desktop & Android)
-│   ├── screenshots/              # 14 screenshot aktual antarmuka Desktop v3.8.4
+│   ├── previews/                 # android-preview.html: preview Android interaktif; desktop-preview.html: desain lama
+│   ├── screenshots/              # Tangkapan layar; yang terbaru di terbaru/
 │   ├── screenshots-pengujian/    # 10 bukti screenshot Sebelum & Sesudah perbaikan (RBAC & Bug Fix)
 │   └── screenshots-pertemuan/    # Dokumentasi praktikum Pertemuan 9–12
-├── scripts/deploy.sh             # Script deployment otomatis ke VPS
+├── scripts/                      # deploy.sh, cadangkan.sh (cadangan database), buat-kunci-rilis.ps1
+├── Caddyfile                     # HTTPS otomatis, menyala bila diaktifkan di .env
 ├── Dockerfile & docker-compose.yml
 ├── .gitignore                    # Mengabaikan *.dmg, *.exe, *.msi, *.apk, *.jar agar repo ringan
 └── README.md
@@ -248,39 +201,41 @@ Resik/
 
 ---
 
-## Akun Demo (Production VPS)
+## Mencoba di komputer sendiri
 
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Admin** | `admin2@resik.id` | `admin123` |
-| **Admin (Default V4)** | `admin@resik.id` | `admin123` |
-| **Petugas / Kasir** | `petugas@resik.id` | `petugas123` |
-| **Masyarakat** | `test@resik.id` | `test123` |
+Perintah ini menyalakan API di `http://127.0.0.1:8081/api` dengan database sementara dan data contoh. Tidak perlu memasang PostgreSQL. Pembayaran online di sana memakai Midtrans tiruan, tanpa uang sungguhan. Akun contohnya ada di [`ServerLokal.java`](backend-api/src/test/java/com/resik/api/lokal/ServerLokal.java) dan hanya berlaku di sana.
+
+```bash
+cd backend-api
+mvn test-compile exec:java
+```
+
+Lalu jalankan desktop dengan `RESIK_API_URL=http://127.0.0.1:8081/api`, atau bangun aplikasi Android dengan `./gradlew assembleDebug -PresikApiUrl=http://10.0.2.2:8081/api` untuk emulator.
 
 ---
 
-## Build & Pengujian dari Source
+## Build dan Tes
 
-### Backend API & Unit Test (JUnit 5)
+### Backend
 ```bash
 cd backend-api
-./mvnw test                        # Menjalankan 40/40 unit test JUnit 5
-./mvnw clean package -DskipTests   # Output: target/resik-api-1.0.0.jar
+mvn test
+mvn clean package -DskipTests      # target/resik-api-1.0.0.jar
 ```
 
-### Desktop Admin (Fat JAR & Windows Installer EXE)
+### Desktop
 ```bash
 cd desktop-admin
-mvn test                           # Menjalankan 15/15 unit test JUnit 5 (Auth, RBAC, DAO, Laporan, Validator)
-mvn clean package -DskipTests      # Output: target/resik-desktop-1.0.0.jar
-# Packaging Windows EXE (jpackage + NSIS):
-# Lihat instruksi header pada desktop-admin/packaging/resik-installer.nsi
+mvn test
+mvn clean package -DskipTests      # target/resik-desktop-1.0.0.jar
 ```
+Cara membuat installer Windows ada di kepala berkas `desktop-admin/packaging/resik-installer.nsi`.
 
-### Android APK
+### Android
+Salin `keystore.properties.example` menjadi `keystore.properties` lalu isi kunci penandatanganan Anda. Skrip `scripts/buat-kunci-rilis.ps1` bisa membuatkan keduanya. Butuh Android SDK 36. Tanpa berkas itu, APK rilis keluar tanpa tanda tangan dan tidak bisa dipasang.
 ```bash
 cd android-client
-./gradlew assembleRelease          # Output: app/build/outputs/apk/release/app-release.apk
+./gradlew testDebugUnitTest assembleRelease
 ```
 
 ---
