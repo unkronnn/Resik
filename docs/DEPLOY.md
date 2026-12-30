@@ -66,6 +66,14 @@ Tes server dijalankan dulu. Bila ada yang gagal, deploy tidak jalan. Sebelum ser
 
 Wajib sebelum dipakai warga. Tanpa HTTPS, password dan token bisa dibaca orang di jaringan yang sama. Kabar pembayaran Midtrans dan syarat Google Play juga membutuhkannya.
 
+Bila port 80 server sudah dipakai nginx untuk situs lain, jangan pakai Caddy. Arahkan DNS domain ke server, lalu jalankan skrip ini. Situs yang sudah ada tidak diubah.
+
+```bash
+sudo bash /opt/resik/scripts/pasang-https.sh api.contoh.id
+```
+
+Bila port 80 masih kosong, pakai Caddy bawaan:
+
 1. Buat catatan DNS jenis A, misalnya `api.contoh.id`, yang menunjuk ke IP server.
 2. Buka port 80 dan 443 di firewall.
 3. Isi `.env`, lalu jalankan `docker compose up -d`. Caddy mengambil sertifikatnya sendiri.
