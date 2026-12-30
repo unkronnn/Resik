@@ -10,14 +10,16 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 public class ChatWebSocketConfig implements WebSocketConfigurer {
 
     private final ChatWebSocketHandler chatWebSocketHandler;
+    private final ChatHandshakeInterceptor handshakeInterceptor;
 
-    public ChatWebSocketConfig(ChatWebSocketHandler chatWebSocketHandler) {
+    public ChatWebSocketConfig(ChatWebSocketHandler chatWebSocketHandler, ChatHandshakeInterceptor handshakeInterceptor) {
+        this.handshakeInterceptor = handshakeInterceptor;
         this.chatWebSocketHandler = chatWebSocketHandler;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(chatWebSocketHandler, "/ws/chat")
-                .setAllowedOrigins("*");
+                .addInterceptors(handshakeInterceptor);
     }
 }

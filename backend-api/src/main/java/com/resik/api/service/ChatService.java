@@ -22,13 +22,19 @@ public class ChatService {
 
     @Transactional
     public Chat sendMessage(Long userId, String pengirim, String pesan) {
+        if (pesan == null || pesan.isBlank()) {
+            throw new IllegalArgumentException("Pesan tidak boleh kosong");
+        }
+        if (pesan.length() > 2000) {
+            throw new IllegalArgumentException("Pesan maksimal 2000 karakter");
+        }
         User user = userRepo.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User tidak ditemukan"));
+                .orElseThrow(() -> new IllegalArgumentException("User tidak ditemukan"));
 
         Chat chat = new Chat();
         chat.setUser(user);
         chat.setPengirim(pengirim);
-        chat.setPesan(pesan);
+        chat.setPesan(pesan.trim());
         Chat saved = chatRepo.save(chat);
 
         // Push to admin and user via WebSocket for real-time updates
@@ -50,13 +56,13 @@ public class ChatService {
     }
 
     /**
-     * Mark all messages from a user as read (admin has seen them).
+     * Tandai terbaca pesan dari lawan bicara: "USER" saat dibaca staf, "ADMIN" saat dibaca warga.
      */
     @Transactional
-    public void markAsRead(Long userId) {
+    public void markAsRead(Long userId, String pengirim) {
         List<Chat> messages = chatRepo.findByUserIdOrderByCreatedAtAsc(userId);
         for (Chat c : messages) {
-            if ("USER".equals(c.getPengirim()) && (c.getIsRead() == null || !c.getIsRead())) {
+            if (pengirim.equals(c.getPengirim()) && (c.getIsRead() == null || !c.getIsRead())) {
                 c.setIsRead(true);
             }
         }

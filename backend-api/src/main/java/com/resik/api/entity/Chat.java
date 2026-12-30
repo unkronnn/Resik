@@ -13,12 +13,12 @@ public class Chat {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "saldoDompet", "poinReward", "nip", "wajibGantiPassword", "username", "googleTerhubung", "tanpaPassword", "resetDimintaAt", "latitude", "longitude", "createdAt", "updatedAt", "email", "alamat", "noTelp"})
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "petugas_id")
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "saldoDompet", "poinReward", "nip", "wajibGantiPassword", "username", "googleTerhubung", "tanpaPassword", "resetDimintaAt", "latitude", "longitude", "createdAt", "updatedAt", "email", "alamat", "noTelp"})
     private User petugas;
 
     @Column(nullable = false)

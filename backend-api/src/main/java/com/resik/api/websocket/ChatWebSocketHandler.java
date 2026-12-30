@@ -28,17 +28,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        String role = extractRole(session);
-        if ("admin".equals(role)) {
+        Long userId = (Long) session.getAttributes().get(ChatHandshakeInterceptor.ATTR_USER_ID);
+        if (Boolean.TRUE.equals(session.getAttributes().get(ChatHandshakeInterceptor.ATTR_STAF))) {
             adminSessions.add(session);
-            log.info("Admin WebSocket connected: {}", session.getId());
-        } else {
-            Long userId = extractUserId(session);
-            if (userId != null) {
-                userSessions.computeIfAbsent(userId, k -> new CopyOnWriteArraySet<>()).add(session);
-                log.info("User {} WebSocket connected: {}", userId, session.getId());
-            }
+        } else if (userId != null) {
+            userSessions.computeIfAbsent(userId, k -> new CopyOnWriteArraySet<>()).add(session);
         }
+        log.info("WebSocket terhubung: user #{}", userId);
     }
 
     @Override
@@ -112,39 +108,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private String extractRole(WebSocketSession session) {
-        String query = session.getUri() != null ? session.getUri().getQuery() : "";
-        if (query == null) return null;
-        for (String param : query.split("&")) {
-            if (param.startsWith("role=")) {
-                return param.substring(5);
-            }
-        }
-        return null;
-    }
-
-    private Long extractUserId(WebSocketSession session) {
-        String query = session.getUri() != null ? session.getUri().getQuery() : "";
-        if (query == null) return null;
-        for (String param : query.split("&")) {
-            if (param.startsWith("userId=")) {
-                try {
-                    return Long.parseLong(param.substring(7));
-                } catch (NumberFormatException e) {
-                    return null;
-                }
-            }
-        }
-        return null;
-    }
-
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         // Clients can send "ping" keepalive; we just echo back
-        try {
-            session.sendMessage(new TextMessage("{\"type\":\"pong\"}"));
-        } catch (IOException e) {
-            log.warn("Failed to send pong to {}", session.getId());
-        }
+        sendMessage(session, new TextMessage("{\"type\":\"pong\"}"));
     }
 }
