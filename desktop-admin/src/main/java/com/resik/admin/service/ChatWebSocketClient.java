@@ -48,7 +48,7 @@ public class ChatWebSocketClient {
             base = base.substring(0, base.length() - 4);
         }
         this.wsUrl = base.replace("http://", "ws://").replace("https://", "wss://")
-                + "/ws/chat?role=admin";
+                + "/ws/chat";
         this.messageHandler = messageHandler;
         this.onConnect = onConnect;
         this.onDisconnect = onDisconnect;
@@ -64,6 +64,7 @@ public class ChatWebSocketClient {
         reconnectScheduled.set(false);
         try {
             CompletableFuture<WebSocket> wsFuture = httpClient.newWebSocketBuilder()
+                    .header("Authorization", "Bearer " + com.resik.admin.config.AppConfig.authToken)
                     .buildAsync(URI.create(wsUrl), new WebSocket.Listener() {
 
                         private final StringBuilder textBuffer = new StringBuilder();

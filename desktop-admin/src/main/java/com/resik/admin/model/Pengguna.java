@@ -17,6 +17,7 @@ public class Pengguna {
     private String passwordHash;
     private String role;
     private String token;
+    private boolean wajibGantiPassword;
 
     public Pengguna() {}
 
@@ -28,6 +29,9 @@ public class Pengguna {
         this.role = role != null ? role.trim().toUpperCase() : ROLE_MASYARAKAT;
         this.token = token;
     }
+
+    public boolean isWajibGantiPassword() { return wajibGantiPassword; }
+    public void setWajibGantiPassword(boolean nilai) { this.wajibGantiPassword = nilai; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

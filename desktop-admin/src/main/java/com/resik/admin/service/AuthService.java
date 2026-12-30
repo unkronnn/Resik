@@ -3,7 +3,6 @@ package com.resik.admin.service;
 import com.resik.admin.config.AppConfig;
 import com.resik.admin.dao.PenggunaDAO;
 import com.resik.admin.model.Pengguna;
-import com.resik.admin.util.FormValidator;
 
 import java.util.Set;
 
@@ -13,7 +12,7 @@ import java.util.Set;
  */
 public class AuthService {
 
-    private static final Set<String> ADMIN_ONLY_ROUTES = Set.of("users", "audit", "verifikasi", "bankmanage");
+    private static final Set<String> ADMIN_ONLY_ROUTES = Set.of("users", "audit", "pengumuman");
 
     private static Pengguna currentUser;
     private final PenggunaDAO penggunaDAO;
@@ -26,13 +25,14 @@ public class AuthService {
         this.penggunaDAO = penggunaDAO;
     }
 
-    public Pengguna login(String email, String password) {
-        String validEmail = FormValidator.validateEmail(email);
+    /** @param pengenal email, username, atau nomor WA; bentuknya diperiksa server. */
+    public Pengguna login(String pengenal, String password) {
+        if (pengenal == null || pengenal.isBlank()) throw new IllegalArgumentException("Email, username, atau nomor WA tidak boleh kosong.");
         if (password == null || password.isBlank()) {
             throw new IllegalArgumentException("Password tidak boleh kosong.");
         }
 
-        Pengguna user = penggunaDAO.authenticate(validEmail, password);
+        Pengguna user = penggunaDAO.authenticate(pengenal.trim(), password);
         if (!user.isDesktopAllowed()) {
             throw new SecurityException("Akun Masyarakat tidak memiliki akses ke aplikasi Desktop. Gunakan aplikasi Mobile.");
         }
@@ -50,6 +50,11 @@ public class AuthService {
             AppConfig.userName = user.getNama();
             AppConfig.userEmail = user.getEmail();
         }
+    }
+
+    /** Akun masih memakai password awal atau password sementara dari admin. */
+    public static boolean wajibGantiPassword() {
+        return currentUser != null && currentUser.isWajibGantiPassword();
     }
 
     public static void logout() {
@@ -74,7 +79,7 @@ public class AuthService {
         if (currentUser != null && currentUser.getRole() != null) {
             return currentUser.getRole().toUpperCase();
         }
-        return AppConfig.userRole != null ? AppConfig.userRole.trim().toUpperCase() : Pengguna.ROLE_ADMIN;
+        return AppConfig.userRole != null ? AppConfig.userRole.trim().toUpperCase() : "";
     }
 
     public static boolean isAdmin() {

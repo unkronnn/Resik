@@ -105,7 +105,7 @@ public class LaporanService {
             pw.println("Unit Bank Sampah," + escapeCsv(bankFilter != null ? bankFilter : "Semua Bank Sampah"));
             pw.println("Dicetak Pada," + escapeCsv(LocalDateTime.now().format(TS_FMT)));
             pw.println();
-            pw.println("Tanggal,ID,Nama Masyarakat,Alamat,Status,Berat Aktual (kg),Total Pembayaran (Rp)");
+            pw.println("Tanggal,ID,Nama Masyarakat,Alamat,Status,Berat Aktual (kg),Total Biaya (Rp)");
 
             if (data != null) {
                 for (Penjemputan p : data) {
@@ -118,9 +118,7 @@ public class LaporanService {
                     String alamat = p.getAlamat() != null ? p.getAlamat() : "-";
                     String status = p.getStatus() != null ? p.getStatus() : "-";
                     double kg = computeRowKg(p);
-                    BigDecimal total = (p.getTransaksi() != null && p.getTransaksi().getTotalHarga() != null)
-                            ? p.getTransaksi().getTotalHarga()
-                            : BigDecimal.ZERO;
+                    BigDecimal total = p.biaya();
 
                     pw.println(String.join(",",
                             escapeCsv(tgl),
@@ -138,7 +136,7 @@ public class LaporanService {
             pw.println("RINGKASAN PERIODE");
             pw.println("Total Transaksi," + safeRingkasan.totalTransaksi());
             pw.println("Setoran Selesai," + safeRingkasan.totalSelesai());
-            pw.println("Total Pembayaran (Rp)," + safeTotalPay.toPlainString());
+            pw.println("Total Biaya (Rp)," + safeTotalPay.toPlainString());
             pw.println("Total Sampah Terkumpul (kg)," + String.format(Locale.US, "%.2f", safeRingkasan.totalKg()));
             pw.println("Estimasi Reduksi CO2 (kg)," + String.format(Locale.US, "%.2f", safeRingkasan.estimasiCo2Kg()));
         }
@@ -198,7 +196,7 @@ public class LaporanService {
             kpiTable.setWidthPercentage(100);
             kpiTable.setSpacingAfter(14f);
             addKpiCell(kpiTable, "TOTAL / SELESAI", safeRingkasan.totalTransaksi() + " / " + safeRingkasan.totalSelesai(), kpiLabelFont, kpiValFont);
-            addKpiCell(kpiTable, "TOTAL PEMBAYARAN", formatRupiah(safeRingkasan.totalPembayaran()), kpiLabelFont, kpiValFont);
+            addKpiCell(kpiTable, "BIAYA DITERIMA", formatRupiah(safeRingkasan.totalPembayaran()), kpiLabelFont, kpiValFont);
             addKpiCell(kpiTable, "TOTAL SAMPAH", String.format(Locale.US, "%.1f kg", safeRingkasan.totalKg()), kpiLabelFont, kpiValFont);
             addKpiCell(kpiTable, "REDUKSI CO2", String.format(Locale.US, "%.1f kg", safeRingkasan.estimasiCo2Kg()), kpiLabelFont, kpiValFont);
             doc.add(kpiTable);
@@ -211,14 +209,14 @@ public class LaporanService {
             table.setWidthPercentage(100);
             table.setHeaderRows(1);
 
-            String[] headers = {"ID", "Tanggal", "Masyarakat", "Alamat", "Status", "Berat", "Pembayaran"};
+            String[] headers = {"ID", "Tanggal", "Masyarakat", "Alamat", "Status", "Berat", "Biaya"};
             Color headerBg = new Color(20, 20, 22);
             for (String h : headers) {
                 PdfPCell cell = new PdfPCell(new Phrase(h, thFont));
                 cell.setBackgroundColor(headerBg);
                 cell.setPadding(6f);
                 cell.setBorderColor(new Color(40, 40, 46));
-                if ("Berat".equals(h) || "Pembayaran".equals(h)) {
+                if ("Berat".equals(h) || "Biaya".equals(h)) {
                     cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
                 }
                 table.addCell(cell);
@@ -239,9 +237,7 @@ public class LaporanService {
                     String alamatStr = p.getAlamat() != null ? p.getAlamat() : "-";
                     String statusStr = p.getStatus() != null ? p.getStatus() : "-";
                     double kg = computeRowKg(p);
-                    BigDecimal total = (p.getTransaksi() != null && p.getTransaksi().getTotalHarga() != null)
-                            ? p.getTransaksi().getTotalHarga()
-                            : BigDecimal.ZERO;
+                    BigDecimal total = p.biaya();
 
                     addDataCell(table, idStr, tdBoldFont, rowBg, Element.ALIGN_LEFT);
                     addDataCell(table, tglStr, tdFont, rowBg, Element.ALIGN_LEFT);

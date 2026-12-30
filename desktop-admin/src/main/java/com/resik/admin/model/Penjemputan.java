@@ -18,6 +18,44 @@ public class Penjemputan {
     private String catatan;
     private List<DetailPenjemputan> detailList;
     private Transaksi transaksi;
+    private Lokasi lokasi;
+    private String fotoId;
+    private String fotoBuktiId;
+    private String jenis;
+    private String konfirmasi;
+    private Integer nilai;
+    private String ulasan;
+    private String tanggapan;
+
+    public String getJenis() { return jenis; }
+    /** Warga mengantar sendiri, jadi tidak masuk rute dan jadwal jemput. */
+    public boolean diantar() { return "LANGSUNG".equals(jenis); }
+
+    /** Biaya yang dibayar warga; nol bila belum ditimbang atau setoran lama yang dulu dibayarkan ke warga. */
+    public BigDecimal biaya() {
+        return transaksi == null || !transaksi.isDitagih() || transaksi.getTotalHarga() == null ? BigDecimal.ZERO : transaksi.getTotalHarga();
+    }
+    public void setJenis(String jenis) { this.jenis = jenis; }
+    /** SESUAI, KEBERATAN, atau null bila warga belum memeriksa. */
+    public String getKonfirmasi() { return konfirmasi; }
+    public void setKonfirmasi(String konfirmasi) { this.konfirmasi = konfirmasi; }
+    public Integer getNilai() { return nilai; }
+    public void setNilai(Integer nilai) { this.nilai = nilai; }
+    public String getUlasan() { return ulasan; }
+    public void setUlasan(String ulasan) { this.ulasan = ulasan; }
+    public String getTanggapan() { return tanggapan; }
+    public void setTanggapan(String tanggapan) { this.tanggapan = tanggapan; }
+
+    public Lokasi getLokasi() { return lokasi; }
+    public void setLokasi(Lokasi lokasi) { this.lokasi = lokasi; }
+    public String getFotoId() { return fotoId; }
+    public void setFotoId(String fotoId) { this.fotoId = fotoId; }
+    public String getFotoBuktiId() { return fotoBuktiId; }
+    public void setFotoBuktiId(String fotoBuktiId) { this.fotoBuktiId = fotoBuktiId; }
+
+    /** Unit bank sampah yang melayani penjemputan ini. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Lokasi(Long id, String nama) { }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -67,6 +105,11 @@ public class Penjemputan {
         private Long id;
         private BigDecimal totalHarga;
         private String status;
+        private boolean ditagih = true;
+
+        /** Salah untuk setoran lama yang dulu dibayarkan ke warga. */
+        public boolean isDitagih() { return ditagih; }
+        public void setDitagih(boolean ditagih) { this.ditagih = ditagih; }
 
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }

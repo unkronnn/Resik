@@ -99,9 +99,7 @@ public class TransaksiDAO {
                 totalTransaksi++;
                 if ("SELESAI".equalsIgnoreCase(p.getStatus())) {
                     totalSelesai++;
-                    if (p.getTransaksi() != null && p.getTransaksi().getTotalHarga() != null) {
-                        totalPembayaran = totalPembayaran.add(p.getTransaksi().getTotalHarga());
-                    }
+                    totalPembayaran = totalPembayaran.add(p.biaya());
                     if (p.getDetailList() != null) {
                         for (Penjemputan.DetailPenjemputan d : p.getDetailList()) {
                             if (d != null && d.getBeratAktual() != null) {
