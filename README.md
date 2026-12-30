@@ -147,7 +147,7 @@ Pembayaran online (Midtrans) dan masuk dengan Google baru tampil setelah pemilik
 | **Backend API** | Spring Boot 3.2.5, Java 17, PostgreSQL 16, Flyway, JWT (`jjwt 0.12.5`), BCrypt, JUnit 5 |
 | **Desktop Admin** | Java 17, JavaFX 21, OpenPDF 1.3.30, Jackson, WebSocket Client, Maven Shade, `jpackage`, NSIS |
 | **Android Client** | Kotlin, Jetpack Compose, Material 3, OkHttp, Coroutines, Gradle |
-| **Deployment & CI/CD** | Docker Compose pada VPS (`43.157.243.87:8081`) & GitHub Actions |
+| **Deployment & CI/CD** | Docker Compose pada VPS (`resik.unkronnn.my.id`) & GitHub Actions |
 
 ---
 

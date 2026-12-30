@@ -6,7 +6,7 @@ public class AppConfig {
 
     /** Urutan: -Dresik.api.url, variabel lingkungan RESIK_API_URL, lalu server bawaan. */
     public static final String API_BASE_URL = tanpaGarisMiring(System.getProperty("resik.api.url",
-            System.getenv().getOrDefault("RESIK_API_URL", "http://43.157.243.87:8081/api")));
+            System.getenv().getOrDefault("RESIK_API_URL", "https://resik.unkronnn.my.id/api")));
 
     public static volatile String authToken = null;
     public static volatile Long userId = null;
