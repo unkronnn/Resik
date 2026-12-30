@@ -62,13 +62,40 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, "Akses ditolak: hak akses tidak mencukupi");
     }
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntime(RuntimeException ex) {
-        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<Map<String, Object>> handleLogin(org.springframework.security.core.AuthenticationException ex) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return build(HttpStatus.valueOf(ex.getStatusCode().value()), ex.getReason());
+    }
+
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleBentrok(org.springframework.dao.ConcurrencyFailureException ex) {
+        return build(HttpStatus.CONFLICT, "Data baru saja diubah pengguna lain. Muat ulang lalu coba lagi.");
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleUkuran(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "Ukuran berkas maksimal 5 MB.");
+    }
+
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleTidakAda(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, "Alamat API tidak ditemukan.");
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMetode(org.springframework.web.HttpRequestMethodNotSupportedException ex) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Metode HTTP tidak didukung.");
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleFallback(Exception ex) {
+        // Detail hanya ke log server, tidak pernah ke klien.
+        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).error("Kesalahan tak terduga", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Terjadi kesalahan internal server yang tertangani dengan aman.");
     }
 
