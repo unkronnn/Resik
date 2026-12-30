@@ -1,0 +1,4 @@
+# Yang dibutuhkan untuk membangun server hanya backend-api.
+*
+!backend-api/pom.xml
+!backend-api/src
